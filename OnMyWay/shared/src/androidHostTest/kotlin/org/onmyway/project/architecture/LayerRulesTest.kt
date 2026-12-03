@@ -90,4 +90,26 @@ class LayerRulesTest {
                 clazz.resideInPackage("org.onmyway.project.core.database..")
             }
     }
+
+    @Test
+    fun files_outside_presentation_preview_do_not_import_preview() {
+        Konsist.scopeFromProject()
+            .files
+            .filter { !it.hasPackage("..presentation.preview..") }
+            .assertFalse { file ->
+                file.imports.any { import ->
+                    import.name.contains(".presentation.preview.")
+                }
+            }
+    }
+
+    @Test
+    fun feature_files_do_not_contain_hardcoded_Color_hex() {
+        Konsist.scopeFromProject()
+            .files
+            .filter { it.hasPackage("org.onmyway.project.feature..") }
+            .assertFalse { file ->
+                file.text.contains("Color(0x")
+            }
+    }
 }
