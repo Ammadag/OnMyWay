@@ -82,13 +82,12 @@ class LayerRulesTest {
     }
 
     @Test
-    fun no_expect_class_declarations_except_database_constructor_and_platform_template() {
+    fun no_expect_class_declarations_except_database_constructor() {
         Konsist.scopeFromProject()
             .classes()
             .withExpectModifier()
             .assertTrue { clazz ->
-                clazz.resideInPackage("org.onmyway.project.core.database..") ||
-                        clazz.name == "Platform"
+                clazz.resideInPackage("org.onmyway.project.core.database..")
             }
     }
 }
