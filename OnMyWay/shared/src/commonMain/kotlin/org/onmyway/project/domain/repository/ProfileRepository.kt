@@ -5,6 +5,7 @@ import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.domain.model.Profile
 
 interface ProfileRepository {
-    fun getProfile(userId: String): Flow<AppResult<Profile>>
-    suspend fun updateProfile(profile: Profile): AppResult<Unit>
+    fun observeProfile(userId: String): Flow<Profile?>
+    suspend fun refreshProfile(userId: String): AppResult<Unit>
+    suspend fun updateMyProfile(displayName: String, bio: String?): AppResult<Unit>
 }

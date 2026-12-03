@@ -1,6 +1,9 @@
 package org.onmyway.project.domain.repository
 
+import kotlinx.coroutines.flow.Flow
+import org.onmyway.project.core.common.AppResult
+
 interface SyncRepository {
-    suspend fun syncOutbox()
-    suspend fun fullSync()
+    val pendingCount: Flow<Int>
+    suspend fun processOutbox(): AppResult<Unit>
 }
