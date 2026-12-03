@@ -122,4 +122,5 @@ dependencies {
     add("kspAndroid", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
+    add("androidHostTestImplementation", "com.lemonappdev:konsist:0.17.0")
 }
