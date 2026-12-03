@@ -5,26 +5,37 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
-import org.onmyway.project.data.local.CommutePostEntity
-import org.onmyway.project.data.local.ProfileEntity
-import org.onmyway.project.data.local.RideOfferDetailsEntity
-import org.onmyway.project.data.local.RideRequestDetailsEntity
-import org.onmyway.project.data.local.SyncOutboxEntity
+import org.onmyway.project.data.local.dao.FeedDao
+import org.onmyway.project.data.local.dao.MyCommutePostDao
+import org.onmyway.project.data.local.dao.ProfileDao
+import org.onmyway.project.data.local.dao.SyncOutboxDao
+import org.onmyway.project.data.local.entity.FeedPostEntity
+import org.onmyway.project.data.local.entity.FeedQueryEntity
+import org.onmyway.project.data.local.entity.MyCommutePostEntity
+import org.onmyway.project.data.local.entity.MyRideOfferDetailsEntity
+import org.onmyway.project.data.local.entity.MyRideRequestDetailsEntity
+import org.onmyway.project.data.local.entity.ProfileEntity
+import org.onmyway.project.data.local.entity.SyncOutboxEntity
 
 @Database(
     entities = [
-        SyncOutboxEntity::class,
+        MyCommutePostEntity::class,
+        MyRideOfferDetailsEntity::class,
+        MyRideRequestDetailsEntity::class,
+        FeedPostEntity::class,
+        FeedQueryEntity::class,
         ProfileEntity::class,
-        CommutePostEntity::class,
-        RideOfferDetailsEntity::class,
-        RideRequestDetailsEntity::class
+        SyncOutboxEntity::class,
     ],
     version = 1
 )
 @TypeConverters(RoomTypeConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
-    // DAOs will be added here
+    abstract fun myCommutePostDao(): MyCommutePostDao
+    abstract fun feedDao(): FeedDao
+    abstract fun profileDao(): ProfileDao
+    abstract fun syncOutboxDao(): SyncOutboxDao
 }
 
 @Suppress("KotlinNoActualForExpect")
