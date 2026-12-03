@@ -1,18 +1,136 @@
 package org.onmyway.project.feature.chat.presentation
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.collectLatest
+import org.onmyway.project.core.designsystem.components.DarkHeader
+import org.onmyway.project.core.designsystem.components.OmwAvatar
+import org.onmyway.project.core.designsystem.components.OmwCard
+import org.onmyway.project.core.designsystem.components.OmwPill
+import org.onmyway.project.core.designsystem.components.PillTone
+import org.onmyway.project.core.designsystem.components.PrivacyNote
+import org.onmyway.project.core.designsystem.spacing.Spacing
+import org.onmyway.project.core.designsystem.theme.OmwTheme
 
 @Composable
-fun ChatListScreen(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+fun ChatListRoute(
+    onOpenThread: (String) -> Unit,
+    viewModel: ChatListViewModel = viewModel { ChatListViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.effects.collectLatest { effect ->
+            when (effect) {
+                is ChatListUiEffect.OpenThread -> onOpenThread(effect.roomId)
+            }
+        }
+    }
+
+    ChatListScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+    )
+}
+
+@Composable
+fun ChatListScreen(
+    state: ChatListUiState,
+    onIntent: (ChatListUiIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OmwTheme.colors
+    val type = OmwTheme.type
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = Spacing.bottomBarClearance),
     ) {
-        Text("Chat List")
+        // 1. DarkHeader
+        DarkHeader(spacing = 16.dp) {
+            Text(text = "Chats", style = type.titleL, color = colors.onInk)
+            Spacer(modifier = Modifier.height(8.dp))
+            PrivacyNote(text = "Phone numbers stay hidden. All coordination happens here.", onDark = true)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 2. Rooms list or Empty
+        if (state.rooms.isNotEmpty()) {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                state.rooms.forEach { room ->
+                    OmwCard(
+                        onClick = { onIntent(ChatListUiIntent.RoomClicked(room.roomId)) },
+                        padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OmwAvatar(initials = room.initials, size = 44.dp, tone = room.tone)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = room.name, style = type.bodyStrong, color = colors.text)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(text = room.contextLine, style = type.label, color = colors.textMuted)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = room.lastMessage,
+                                    style = type.body.copy(fontSize = 13.sp),
+                                    color = colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(text = room.time, style = type.caption, color = colors.textMuted)
+                                if (room.unread > 0) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OmwPill(text = "${room.unread}", tone = PillTone.Lime)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                OmwCard {
+                    Text(
+                        text = "No conversations yet. Message a car owner or rider from their post.",
+                        style = type.body,
+                        color = colors.textMuted,
+                    )
+                }
+            }
+        }
     }
 }

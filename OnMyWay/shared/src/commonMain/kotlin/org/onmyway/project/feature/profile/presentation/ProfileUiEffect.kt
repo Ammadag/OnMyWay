@@ -1,0 +1,6 @@
+package org.onmyway.project.feature.profile.presentation
+
+sealed interface ProfileUiEffect {
+    data object OpenVerificationCenter : ProfileUiEffect
+    data object SignOut : ProfileUiEffect
+}
