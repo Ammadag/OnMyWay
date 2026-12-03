@@ -6,6 +6,8 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
 import org.onmyway.project.core.datastore.createDataStore
+import org.onmyway.project.core.network.AndroidNetworkMonitor
+import org.onmyway.project.core.network.NetworkMonitor
 
 actual val platformModule = module {
     single<DataStore<Preferences>> {
@@ -13,4 +15,5 @@ actual val platformModule = module {
             androidContext().filesDir.resolve(DATASTORE_FILE_NAME).absolutePath
         }
     }
+    single<NetworkMonitor> { AndroidNetworkMonitor(androidContext()) }
 }

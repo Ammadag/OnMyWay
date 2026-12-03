@@ -3,12 +3,18 @@ package org.onmyway.project
 import android.app.Application
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
+import org.onmyway.project.core.config.AppConfig
 import org.onmyway.project.core.di.initKoin
 
 class OnMyWayApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        initKoin {
+        initKoin(
+            config = AppConfig(
+                supabaseUrl = BuildConfig.SUPABASE_URL,
+                supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY
+            )
+        ) {
             androidLogger()
             androidContext(this@OnMyWayApp)
         }

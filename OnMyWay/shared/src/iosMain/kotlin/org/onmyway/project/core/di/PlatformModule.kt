@@ -6,6 +6,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import org.koin.dsl.module
 import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
 import org.onmyway.project.core.datastore.createDataStore
+import org.onmyway.project.core.network.IosNetworkMonitor
+import org.onmyway.project.core.network.NetworkMonitor
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
@@ -24,4 +26,5 @@ actual val platformModule = module {
             (documentDirectory?.path ?: "") + "/" + DATASTORE_FILE_NAME
         }
     }
+    single<NetworkMonitor> { IosNetworkMonitor() }
 }
