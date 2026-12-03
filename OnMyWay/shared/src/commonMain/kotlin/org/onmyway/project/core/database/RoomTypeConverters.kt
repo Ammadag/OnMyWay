@@ -1,7 +1,7 @@
 package org.onmyway.project.core.database
 
 import androidx.room.TypeConverter
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 class RoomTypeConverters {
     @TypeConverter

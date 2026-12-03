@@ -2,7 +2,7 @@ package org.onmyway.project.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import org.onmyway.project.core.database.PendingAction
 import org.onmyway.project.core.database.SyncStatus
 

@@ -15,13 +15,29 @@ room {
 }
 
 kotlin {
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
+    iosArm64 {
+        binaries.framework {
             baseName = "Shared"
             isStatic = true
+        }
+    }
+    iosSimulatorArm64 {
+        binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget> {
+        compilations.all {
+            compileTaskProvider.configure {
+                compilerOptions {
+                    freeCompilerArgs.add("-Xdisable-phases=CacheBuilder")
+                }
+            }
+        }
+        binaries.all {
+            freeCompilerArgs += "-Xdisable-phases=CacheBuilder"
         }
     }
     
@@ -42,6 +58,10 @@ kotlin {
     }
     
     sourceSets {
+        all {
+            languageSettings.optIn("kotlin.time.ExperimentalTime")
+            languageSettings.optIn("kotlin.uuid.ExperimentalUuidApi")
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.ktor.client.okhttp)
@@ -63,10 +83,10 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content-negotiation)
-            implementation(libs.ktor.serialization.kotlinx-json)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
             
-            implementation(platform(libs.supabase.bom))
+            implementation(project.dependencies.platform(libs.supabase.bom))
             implementation(libs.supabase.postgrest)
             implementation(libs.supabase.auth)
             implementation(libs.supabase.realtime)
@@ -76,7 +96,7 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             
-            implementation(libs.datastore.preferences-core)
+            implementation(libs.datastore.preferences.core)
             
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
@@ -99,7 +119,6 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
-    add("kspCommonMainMetadata", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)

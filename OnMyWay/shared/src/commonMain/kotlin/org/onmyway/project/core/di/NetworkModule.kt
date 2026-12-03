@@ -1,6 +1,6 @@
 package org.onmyway.project.core.di
 
-import io.github.jan-tennert.supabase.SupabaseClient
+import io.github.jan.supabase.SupabaseClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json

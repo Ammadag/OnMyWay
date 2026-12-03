@@ -1,8 +1,27 @@
 package org.onmyway.project.core.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import kotlinx.cinterop.ExperimentalForeignApi
 import org.koin.dsl.module
-import org.onmyway.project.core.datastore.DataStoreFactory
+import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
+import org.onmyway.project.core.datastore.createDataStore
+import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSUserDomainMask
 
+@OptIn(ExperimentalForeignApi::class)
 actual val platformModule = module {
-    single { DataStoreFactory() }
+    single<DataStore<Preferences>> {
+        createDataStore {
+            val documentDirectory = NSFileManager.defaultManager.URLForDirectory(
+                directory = NSDocumentDirectory,
+                inDomain = NSUserDomainMask,
+                appropriateForURL = null,
+                create = false,
+                error = null
+            )
+            (documentDirectory?.path ?: "") + "/" + DATASTORE_FILE_NAME
+        }
+    }
 }

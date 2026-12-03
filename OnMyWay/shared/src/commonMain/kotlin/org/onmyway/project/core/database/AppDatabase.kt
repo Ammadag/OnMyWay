@@ -27,11 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     // DAOs will be added here
 }
 
-// Room KMP requires an expect/actual for the database constructor if using @ConstructedBy
-// But for simple cases we can just use the builder.
-// Actually, the new Room KMP docs suggest @ConstructedBy for better performance/compatibility.
-
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+@Suppress("KotlinNoActualForExpect")
 expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }

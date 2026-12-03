@@ -1,6 +1,6 @@
 package org.onmyway.project.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 data class Profile(
     val id: String,

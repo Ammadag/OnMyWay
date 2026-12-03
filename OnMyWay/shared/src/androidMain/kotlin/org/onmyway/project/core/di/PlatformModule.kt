@@ -1,9 +1,16 @@
 package org.onmyway.project.core.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
-import org.onmyway.project.core.datastore.DataStoreFactory
+import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
+import org.onmyway.project.core.datastore.createDataStore
 
 actual val platformModule = module {
-    single { DataStoreFactory(androidContext()) }
+    single<DataStore<Preferences>> {
+        createDataStore {
+            androidContext().filesDir.resolve(DATASTORE_FILE_NAME).absolutePath
+        }
+    }
 }

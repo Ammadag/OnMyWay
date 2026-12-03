@@ -1,6 +1,6 @@
 package org.onmyway.project.domain.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import org.onmyway.project.core.common.GeoPoint
 
 data class CommutePost(
