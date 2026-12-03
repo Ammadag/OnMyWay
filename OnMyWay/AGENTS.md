@@ -8,6 +8,39 @@ These instructions are strict. Follow them before creating, modifying, or deleti
 
 ---
 
+## 0. Architecture Revision (Dec 2026) — overrides conflicting rules below
+
+1. Dependency direction is `presentation → domain ← data`. Domain depends on nothing
+   except `core.common`. Data implements domain repository interfaces.
+2. Cross-feature domain (models, repository interfaces, shared use cases) lives in top-level
+   `domain/`. `feature/<x>/` contains presentation + feature-specific use cases only.
+3. One client-generated UUID per record is used both locally and on the server.
+   No `localId`/`remoteId` pair. No `pendingAction` column — pending work lives in `sync_outbox`.
+4. The UI watches local data with plain `Flow<T>`. Network refresh is a separate
+   `suspend fun refresh…(): AppResult<Unit>`. `AppResult` has no `Loading` state;
+   loading is a UI-state concern.
+5. Own posts (`my_commute_posts`, syncable) and other people's posts (`feed_posts`,
+   read-only cache with query key + fetchedAt) are separate tables.
+6. A post and its offer/request details are one sync unit. Details tables use the post id
+   as primary key with a foreign key + cascade delete and carry no sync columns.
+7. Commute times are `LocalTime` + `Set<DayOfWeek>` + time-zone id. Never `Instant`.
+8. Money amounts are `Long` whole PKR. Never `Double`.
+9. Only these writes may be queued offline: create/update/delete own post, update own profile,
+   send chat message, mark chat read. Seat request create/approve/reject/cancel and booking
+   actions are online-only and fail fast with `AppError.Offline`.
+10. Platform services are plain interfaces in common code, implemented per platform and bound
+    in the platform Koin module. Do not use `expect class` for injectable services.
+11. "Car owner" is a capability (user has a verified vehicle), not a fixed user role.
+    A user can post both requests and offers.
+12. Other people's posts expose approximate pickup/drop-off only; exact points are
+    shared only after a confirmed booking (enforced server-side).
+13. Secrets come from `local.properties` (Android) and a git-ignored `Secrets.xcconfig` (iOS),
+    passed into `initKoin(AppConfig)`.
+14. Google Routes calls go through a Supabase Edge Function, never directly from the app.
+15. Layer rules are enforced by Konsist architecture tests in `androidHostTest`.
+
+---
+
 ## 1. Product Context
 
 The app connects daily office commuters on similar routes, initially inspired by Islamabad/Rawalpindi office routes such as:
@@ -137,7 +170,7 @@ Use Clean Architecture with strict dependency direction.
 Allowed dependency direction:
 
 ```text
-presentation → domain → data
+presentation → domain ← data
 ```
 
 The domain layer must not depend on Compose, Supabase, Room, Ktor, Firebase, Google Maps, Android, or iOS APIs.
