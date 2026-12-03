@@ -1,0 +1,8 @@
+# Repo root. The Gradle project lives in OnMyWay/ — never add Gradle files here.
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+local.properties
+.DS_Store
