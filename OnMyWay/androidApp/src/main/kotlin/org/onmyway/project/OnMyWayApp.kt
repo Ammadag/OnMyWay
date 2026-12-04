@@ -12,7 +12,8 @@ class OnMyWayApp : Application() {
         initKoin(
             config = AppConfig(
                 supabaseUrl = BuildConfig.SUPABASE_URL,
-                supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY
+                supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY,
+                googleWebClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
             )
         ) {
             androidLogger()

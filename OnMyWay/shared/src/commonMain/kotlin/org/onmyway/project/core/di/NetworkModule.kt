@@ -17,10 +17,6 @@ val networkModule = module {
     }
 
     single<SupabaseClient> {
-        val config = get<AppConfig>()
-        SupabaseProvider.create(
-            url = config.supabaseUrl,
-            key = config.supabaseAnonKey
-        )
+        SupabaseProvider.create(get())
     }
 }

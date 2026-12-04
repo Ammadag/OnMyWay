@@ -92,6 +92,7 @@ kotlin {
             implementation(libs.supabase.realtime)
             implementation(libs.supabase.storage)
             implementation(libs.supabase.functions)
+            implementation(libs.supabase.compose.auth)
             
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
