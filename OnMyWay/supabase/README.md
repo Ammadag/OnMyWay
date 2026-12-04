@@ -1,0 +1,114 @@
+# OnMyWay — Supabase backend
+
+Database schema, security rules and server functions for OnMyWay, as SQL migrations.
+
+```
+supabase/
+  migrations/   run these, in order, once per Supabase project
+  tests/        local test: plain Postgres 16 + stand-ins for Supabase/PostGIS
+```
+
+## 1. Apply the migrations
+
+**Option A — SQL editor (no tools needed)**
+In the Supabase dashboard → **SQL Editor** → **New query**, paste each file from `migrations/` **in filename order** and press **Run**. Every file must finish with "Success" before you run the next.
+
+| # | File | What it creates |
+|---|------|-----------------|
+| 01 | `…_01_foundation.sql` | PostGIS, `internal` schema, enum types, shared triggers, `short_name()` |
+| 02 | `…_02_profiles.sql` | `profiles`, `profile_private`, auto-create on sign-up |
+| 03 | `…_03_vehicles_verification.sql` | `vehicles`, `user_verifications`, trust-flag trigger |
+| 04 | `…_04_commute_posts.sql` | `commute_posts`, `ride_offer_details`, `ride_request_details` |
+| 05 | `…_05_seat_requests_bookings.sql` | `seat_requests`, `bookings` |
+| 06 | `…_06_safety.sql` | `blocks`, `reports`, `ratings`, `device_push_tokens` |
+| 07 | `…_07_chat.sql` | `chat_rooms`, `chat_room_members`, `chat_messages` |
+| 08 | `…_08_functions.sql` | all server functions (posts, seats, chat, feed, push) and execute grants |
+| 09 | `…_09_storage_realtime.sql` | `avatars` + `verification-docs` buckets, realtime tables |
+
+**Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
+
+**Rules for later changes:** never edit a migration that has been applied — add a new file with a later timestamp. Every new function in `public` must end with `revoke execute … from public, anon, authenticated;` and an explicit `grant execute … to authenticated;` (Supabase grants new functions to `anon` by default).
+
+### Quick check after applying
+Run in the SQL editor:
+```sql
+select count(*) from pg_tables where schemaname = 'public';           -- 16
+select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in
+ ('upsert_my_commute_post','match_feed','approve_seat_request','open_chat_room'); -- 4 rows
+```
+
+## 2. Reviewing verifications (until there is an admin app)
+
+Members submit documents into `verification-docs/<user id>/…` and create a `user_verifications` row with status `submitted`.
+A reviewer opens **Table Editor → user_verifications**, checks the files in **Storage**, and sets `status` to `approved` or `rejected` (with `rejection_reason`). The trigger then updates `profiles.cnic_verified` / `licence_verified` / `phone_verified` / `has_verified_vehicle` automatically. Members cannot change these flags themselves.
+
+## 3. Contract for the app (data layer)
+
+### Conventions
+- **IDs:** posts, seat requests and chat messages use UUIDs generated on the device. Retrying the same call with the same ID is always safe.
+- **Days:** `commute_days` is a bitmask, bit 0 = Monday … bit 6 = Sunday (the app's `DayOfWeek.ordinal`). Mon–Fri = `31`.
+- **Times:** `time` values are wall-clock local times (`"08:05"`), with `time_zone_id` (default `Asia/Karachi`).
+- **Money:** whole rupees, `integer` (`fuel_share_suggestion_pkr`, `budget_min_pkr`, `budget_max_pkr`).
+- **Versions:** `commute_posts.version` starts at 1 and goes up by one on every change. Store the last synced version locally.
+- **Approximate locations:** other members' posts come only through `match_feed` / `get_feed_post`, with coordinates snapped to a ~550 m grid and names shortened ("Hamza R."). Exact coordinates of other people's posts are never sent to the device.
+
+### Errors
+Functions raise PostgREST errors: HTTP status from the code, stable snake_case **message**:
+
+| HTTP | message examples | AppError |
+|---|---|---|
+| 401 | `not_authenticated` | `Auth` |
+| 403 | `forbidden` | `AccessDenied` |
+| 404 | `post_not_available`, `request_not_found`, `booking_not_found`, `vehicle_not_found` | `NotFound` |
+| 409 | `version_conflict`, `post_deleted`, `already_requested`, `not_enough_seats`, `request_not_pending`, `post_not_active`, `total_seats_below_booked`, `booking_not_cancellable` | `Conflict` (`version_conflict` → mark the local row `CONFLICT`) |
+| 422 | `invalid_post`, `invalid_status`, `offer_details_required`, `invalid_seats`, `cannot_request_own_post`, … | `Validation` |
+
+### Direct table access (supabase `from(...)`)
+| Table | Read | Write |
+|---|---|---|
+| `profiles` | any signed-in member | own row: `display_name`, `bio`, `avatar_url`, `home_area_title` |
+| `profile_private` | own row | own `phone_e164` |
+| `vehicles` | own | insert own; update `make_model`, `color`, `registration_number`, `seats_total`, `ac_available`, `deleted_at` |
+| `user_verifications` | own | insert (`draft`/`submitted`); update `document_paths`, `status` while draft/rejected |
+| `commute_posts`, `ride_offer_details`, `ride_request_details` | **own posts only** | none — use functions |
+| `seat_requests`, `bookings` | where you are requester/passenger or car owner | none — use functions |
+| `chat_rooms`, `chat_room_members` | rooms you are in | `chat_room_members.last_read_at` on your own row (mark read) |
+| `chat_messages` | rooms you are in | insert `{id, room_id, body}`; use **upsert with ignore-duplicates on `id`** so outbox retries are safe |
+| `blocks` | own | insert / delete own |
+| `reports` | own | insert |
+| `ratings` | where you are rater or ratee | insert for a booking you shared (confirmed/completed) |
+
+### Functions (supabase `postgrest.rpc(...)`)
+| Function | Params | Returns | Notes |
+|---|---|---|---|
+| `upsert_my_commute_post` | `p_post jsonb`, `p_expected_version bigint?` | `{id, version, updated_at, available_seats}` | create: version `null`; update: last synced version. `p_post` = `{id, post_type, status?, visibility?, pickup_title, pickup_lat, pickup_lng, dropoff_title, dropoff_lat, dropoff_lng, departure_from, departure_to, commute_days, time_zone_id?, note?, offer: {total_seats, vehicle_id?, fuel_share_suggestion_pkr?, pickup_radius_m?, dropoff_radius_m?, ac_available?, smoking_allowed?, return_departure?} \| request: {seats_needed?, budget_min_pkr?, budget_max_pkr?, latest_arrival?, can_walk_to_pickup?}}` |
+| `delete_my_commute_post` | `p_id uuid`, `p_expected_version bigint?` | `{id, deleted, version}` | soft delete; cancels open requests and bookings; repeat-safe |
+| `match_feed` | `p_pickup_lat`, `p_pickup_lng`, `p_pickup_radius_m=1500`, `p_dropoff_lat?`, `p_dropoff_lng?`, `p_dropoff_radius_m=2000`, `p_post_type?`, `p_depart_around time?`, `p_depart_tolerance_min=45`, `p_days smallint=127`, `p_limit=30`, `p_offset=0` | rows of `feed_post` | nearest first; excludes own, blocked, full offers |
+| `get_feed_post` | `p_post_id uuid` | 0–1 `feed_post` | for the detail screen |
+| `request_seat` | `p_request_id uuid`, `p_post_id uuid`, `p_seats smallint=1`, `p_message text?` | seat request row | online-only in the app |
+| `approve_seat_request` | `p_request_id uuid` | `{request, booking, room_id}` | car owner; locks and decrements seats on the server |
+| `reject_seat_request` | `p_request_id uuid` | seat request row | car owner |
+| `cancel_seat_request` | `p_request_id uuid` | seat request row | requester; restores seats if it was approved |
+| `cancel_booking` | `p_booking_id uuid` | booking row | passenger or car owner; restores seats |
+| `open_chat_room` | `p_post_id uuid` | room `uuid` | reuses the existing room with the post owner |
+| `register_push_token` | `p_token text`, `p_platform 'android'\|'ios'` | — | moves the token if another account used it |
+
+`feed_post` columns: `post_id, owner_id, owner_display_name, owner_avatar_url, owner_verified, owner_rating, owner_completed_commutes, post_type, status, approx_pickup_title, approx_pickup_lat, approx_pickup_lng, approx_dropoff_title, approx_dropoff_lat, approx_dropoff_lng, departure_from, departure_to, commute_days, time_zone_id, note, available_seats, total_seats, fuel_share_suggestion_pkr, ac_available, smoking_allowed, return_departure, seats_needed, budget_min_pkr, budget_max_pkr, latest_arrival, can_walk_to_pickup, pickup_distance_m, server_updated_at` — these map 1:1 to the app's `FeedPostEntity`.
+
+### Realtime
+Change events (respecting security rules) are published for `chat_messages`, `chat_room_members`, `seat_requests`, `bookings`. Treat each event as "refresh this from the server into Room"; never render straight from the event.
+
+### Storage
+- `avatars` (public): upload to `avatars/<user id>/<file>`; JPEG/PNG/WebP, max 2 MB.
+- `verification-docs` (private): upload to `verification-docs/<user id>/<file>`; JPEG/PNG/PDF, max 5 MB; only the owner (and reviewers) can read.
+
+## 4. Not done yet
+- Expiring old posts (a scheduled job), notifications table and push sending (Edge Function), Google Routes proxy (Edge Function), route groups, account deletion, an admin/reviewer app.
+- Requiring a verified licence before someone can publish a ride offer is **not enforced yet** (so you can test freely). Add it later in `upsert_my_commute_post`.
+
+## 5. Local test
+`tests/` runs every migration on a plain Postgres 16 and plays through a scenario with four members (posting, feed, seat approval, chat, blocks, ratings, verification, storage). It uses small stand-ins for Supabase's `auth`/`storage` and for PostGIS distance, so it checks the logic and the security rules, not PostGIS itself.
+
+```bash
+PGPORT=5432 ./tests/run_local_test.sh   # needs psql access to a throwaway Postgres 16+ as a superuser
+```

@@ -6,3 +6,11 @@ build/
 *.iml
 local.properties
 .DS_Store
+
+# No Gradle project at the repo root — it lives in OnMyWay/ only.
+/settings.gradle.kts
+/build.gradle.kts
+/gradle.properties
+/gradle/
+/gradlew
+/gradlew.bat
