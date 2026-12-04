@@ -379,4 +379,21 @@ object OmwIcons {
             }
         }
     }
+
+    val More: ImageVector by lazy {
+        vector("More") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.5f,
+                strokeLineCap = StrokeCap.Round,
+            ) {
+                moveTo(12f, 6f)
+                lineTo(12f, 6.1f)
+                moveTo(12f, 12f)
+                lineTo(12f, 12.1f)
+                moveTo(12f, 18f)
+                lineTo(12f, 18.1f)
+            }
+        }
+    }
 }
