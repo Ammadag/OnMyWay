@@ -10,5 +10,12 @@
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>GOOGLE_WEB_CLIENT_ID</key>
 	<string>$(GOOGLE_WEB_CLIENT_ID)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>org.onmyway.project.auth</string>
+			<key>CFBundleURLSchemes</key><array><string>onmyway</string></array>
+		</dict>
+	</array>
 </dict>
 </plist>
