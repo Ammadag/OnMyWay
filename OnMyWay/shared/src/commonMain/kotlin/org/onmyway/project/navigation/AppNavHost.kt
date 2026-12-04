@@ -1,15 +1,23 @@
 package org.onmyway.project.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -77,6 +85,17 @@ fun AppNavHost(
         currentDestination?.hasRoute<Route.Profile>() == true -> TopLevelTab.You
         else -> null
     }
+
+    // Show the floating bar only when every screen on screen (including ones still animating in or
+    // out) is a top-level tab. Navigation switches the target destination before the transition ends,
+    // so checking only the current destination made the bar appear over the Splash fade.
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    val barVisible = tab != null &&
+        visibleEntries.isNotEmpty() &&
+        visibleEntries.all { it.destination.isTopLevelTab() }
+    // Keep the last highlighted tab while the bar fades out.
+    val tabMemory = remember { TabMemory() }
+    if (tab != null) tabMemory.tab = tab
 
     val colors = OmwTheme.colors
 
@@ -157,11 +176,16 @@ fun AppNavHost(
             }
         }
 
-        if (tab != null) {
+        AnimatedVisibility(
+            visible = barVisible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(durationMillis = 200)) +
+                slideInVertically(tween(durationMillis = 220)) { height -> height / 3 },
+            exit = fadeOut(tween(durationMillis = 120)),
+        ) {
             FloatingBottomBar(
-                selected = tab,
+                selected = tabMemory.tab,
                 onSelect = { selectedTab -> navigateToTab(navController, selectedTab) },
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -180,3 +204,10 @@ private fun navigateToTab(navController: NavHostController, tab: TopLevelTab) {
         restoreState = true
     }
 }
+
+private class TabMemory(var tab: TopLevelTab = TopLevelTab.Today)
+
+private fun NavDestination.isTopLevelTab(): Boolean =
+    hasRoute<Route.Home>() || hasRoute<Route.MyRides>() ||
+        hasRoute<Route.ChatList>() || hasRoute<Route.Profile>()
+

@@ -26,7 +26,9 @@ object SupabaseProvider {
             flowType = FlowType.PKCE
         }
         install(ComposeAuth) {
-            googleNativeLogin(serverClientId = config.googleWebClientId)
+            if (config.nativeGoogleSignIn) {
+                googleNativeLogin(serverClientId = config.googleWebClientId)
+            }
             // appleNativeLogin() — added when the Apple provider is configured
         }
         install(Postgrest)
