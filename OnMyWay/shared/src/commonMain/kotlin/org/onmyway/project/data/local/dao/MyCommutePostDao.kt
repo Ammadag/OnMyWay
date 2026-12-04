@@ -11,6 +11,7 @@ import kotlin.time.Instant
 import org.onmyway.project.data.local.entity.MyCommutePostEntity
 import org.onmyway.project.data.local.entity.MyRideOfferDetailsEntity
 import org.onmyway.project.data.local.entity.MyRideRequestDetailsEntity
+import org.onmyway.project.domain.model.CommutePostStatus
 import org.onmyway.project.domain.model.SyncStatus
 
 data class MyCommutePostWithDetails(
@@ -28,6 +29,10 @@ interface MyCommutePostDao {
     @Transaction
     @Query("SELECT * FROM my_commute_posts WHERE id = :id")
     fun observeById(id: String): Flow<MyCommutePostWithDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM my_commute_posts WHERE id = :id")
+    suspend fun getById(id: String): MyCommutePostWithDetails?
 
     @Upsert
     suspend fun upsertPost(post: MyCommutePostEntity)
@@ -47,8 +52,29 @@ interface MyCommutePostDao {
     @Query("UPDATE my_commute_posts SET syncStatus = :status, lastSyncedAt = :at, version = :version WHERE id = :id")
     suspend fun markSynced(id: String, status: SyncStatus, at: Instant, version: Long)
 
+    @Query("UPDATE my_commute_posts SET version = :version WHERE id = :id")
+    suspend fun updateVersion(id: String, version: Long)
+
+    @Query("UPDATE my_ride_offer_details SET availableSeats = :availableSeats WHERE postId = :postId")
+    suspend fun updateAvailableSeats(postId: String, availableSeats: Int)
+
+    @Query("UPDATE my_commute_posts SET syncStatus = :status WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: SyncStatus)
+
+    @Query("UPDATE my_commute_posts SET status = :status, syncStatus = :syncStatus, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updatePostStatus(id: String, status: CommutePostStatus, syncStatus: SyncStatus, updatedAt: Instant)
+
+    @Query("UPDATE my_commute_posts SET deletedAt = :deletedAt, syncStatus = :syncStatus WHERE id = :id")
+    suspend fun markDeleted(id: String, deletedAt: Instant, syncStatus: SyncStatus)
+
     @Query("DELETE FROM my_commute_posts WHERE id = :id")
     suspend fun hardDelete(id: String)
+
+    @Query("DELETE FROM my_commute_posts WHERE syncStatus = 'SYNCED' AND id NOT IN (:ids)")
+    suspend fun deleteSyncedNotIn(ids: List<String>)
+
+    @Query("DELETE FROM my_commute_posts WHERE syncStatus = 'SYNCED'")
+    suspend fun deleteAllSynced()
 
     @Query("DELETE FROM my_ride_offer_details")
     suspend fun deleteAllOffers()

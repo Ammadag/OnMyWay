@@ -1,17 +1,22 @@
 package org.onmyway.project.data.mapper
 
+import kotlinx.datetime.LocalTime
 import kotlin.time.Instant
 import org.onmyway.project.core.common.GeoPoint
+import org.onmyway.project.core.database.RoomTypeConverters
 import org.onmyway.project.data.local.dao.MyCommutePostWithDetails
 import org.onmyway.project.data.local.entity.MyCommutePostEntity
 import org.onmyway.project.data.local.entity.MyRideOfferDetailsEntity
 import org.onmyway.project.data.local.entity.MyRideRequestDetailsEntity
+import org.onmyway.project.data.remote.MyPostDto
 import org.onmyway.project.domain.model.CommutePost
 import org.onmyway.project.domain.model.CommutePostDetails
 import org.onmyway.project.domain.model.CommutePostDraft
+import org.onmyway.project.domain.model.CommutePostStatus
 import org.onmyway.project.domain.model.CommutePostType
 import org.onmyway.project.domain.model.CommuteSchedule
 import org.onmyway.project.domain.model.Place
+import org.onmyway.project.domain.model.PostVisibility
 import org.onmyway.project.domain.model.SyncStatus
 
 fun MyCommutePostWithDetails.toDomain(): CommutePost {
@@ -67,6 +72,7 @@ fun CommutePostDraft.toEntities(
     id: String,
     ownerId: String,
     now: Instant,
+    version: Long = 0L,
 ): Triple<MyCommutePostEntity, MyRideOfferDetailsEntity?, MyRideRequestDetailsEntity?> {
     val postEntity = MyCommutePostEntity(
         id = id,
@@ -84,9 +90,9 @@ fun CommutePostDraft.toEntities(
         timeZoneId = schedule.timeZoneId,
         note = note,
         visibility = visibility,
-        status = org.onmyway.project.domain.model.CommutePostStatus.ACTIVE,
+        status = CommutePostStatus.ACTIVE,
         syncStatus = SyncStatus.PENDING,
-        version = 1L,
+        version = version,
         createdAt = now,
         updatedAt = now,
         lastSyncedAt = null,
@@ -124,4 +130,75 @@ fun CommutePostDraft.toEntities(
             Triple(postEntity, null, requestEntity)
         }
     }
+}
+
+fun MyPostDto.toEntities(now: Instant): Triple<MyCommutePostEntity, MyRideOfferDetailsEntity?, MyRideRequestDetailsEntity?> {
+    val type = when (postType.lowercase()) {
+        "ride_offer" -> CommutePostType.RIDE_OFFER
+        "ride_request" -> CommutePostType.RIDE_REQUEST
+        else -> CommutePostType.RIDE_OFFER
+    }
+    val postStatus = try {
+        CommutePostStatus.valueOf(status.uppercase())
+    } catch (_: Exception) {
+        CommutePostStatus.ACTIVE
+    }
+    val postVisibility = try {
+        PostVisibility.valueOf(visibility.uppercase())
+    } catch (_: Exception) {
+        PostVisibility.PUBLIC
+    }
+    val days = RoomTypeConverters().maskToDays(commuteDays)
+
+    val postEntity = MyCommutePostEntity(
+        id = id,
+        ownerId = ownerId,
+        postType = type,
+        pickupTitle = pickupTitle,
+        pickupLat = pickupLat,
+        pickupLng = pickupLng,
+        dropOffTitle = dropOffTitle,
+        dropOffLat = dropOffLat,
+        dropOffLng = dropOffLng,
+        departureFrom = LocalTime.parse(departureFrom.take(5)),
+        departureTo = LocalTime.parse(departureTo.take(5)),
+        commuteDays = days,
+        timeZoneId = timeZoneId,
+        note = note,
+        visibility = postVisibility,
+        status = postStatus,
+        syncStatus = SyncStatus.SYNCED,
+        version = version,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        lastSyncedAt = now,
+        deletedAt = deletedAt,
+    )
+
+    val offerEntity = offer?.let { o ->
+        MyRideOfferDetailsEntity(
+            postId = id,
+            vehicleId = o.vehicleId,
+            totalSeats = o.totalSeats,
+            availableSeats = o.availableSeats,
+            fuelShareSuggestionPkr = o.fuelShareSuggestionPkr,
+            pickupRadiusMeters = o.pickupRadiusMeters,
+            dropOffRadiusMeters = o.dropOffRadiusMeters,
+            acAvailable = o.acAvailable,
+            smokingAllowed = o.smokingAllowed,
+        )
+    }
+
+    val requestEntity = request?.let { r ->
+        MyRideRequestDetailsEntity(
+            postId = id,
+            seatsNeeded = r.seatsNeeded,
+            budgetMinPkr = r.budgetMinPkr,
+            budgetMaxPkr = r.budgetMaxPkr,
+            latestArrival = r.latestArrival?.let { LocalTime.parse(it.take(5)) },
+            canWalkToPickup = r.canWalkToPickup,
+        )
+    }
+
+    return Triple(postEntity, offerEntity, requestEntity)
 }

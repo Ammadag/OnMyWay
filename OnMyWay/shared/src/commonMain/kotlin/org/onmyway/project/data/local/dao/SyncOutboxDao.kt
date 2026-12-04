@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 import org.onmyway.project.data.local.entity.SyncOutboxEntity
 import org.onmyway.project.data.sync.SyncEntityType
@@ -30,6 +31,12 @@ interface SyncOutboxDao {
 
     @Query("SELECT COUNT(*) FROM sync_outbox WHERE entityType = :type AND entityId = :entityId AND status != 'FAILED_PERMANENT'")
     suspend fun openCountFor(type: SyncEntityType, entityId: String): Int
+
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE status != 'FAILED_PERMANENT'")
+    fun observeOpenCount(): Flow<Int>
+
+    @Query("UPDATE sync_outbox SET status = 'PENDING', attemptCount = 0, nextAttemptAt = :now WHERE entityId = :entityId AND status = 'FAILED_PERMANENT'")
+    suspend fun retryFailed(entityId: String, now: Instant)
 
     @Query("DELETE FROM sync_outbox")
     suspend fun deleteAll()
