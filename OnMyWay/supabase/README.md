@@ -24,6 +24,7 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 07 | `…_07_chat.sql` | `chat_rooms`, `chat_room_members`, `chat_messages` |
 | 08 | `…_08_functions.sql` | all server functions (posts, seats, chat, feed, push) and execute grants |
 | 09 | `…_09_storage_realtime.sql` | `avatars` + `verification-docs` buckets, realtime tables |
+| 10 | `…_10_areas.sql` | `areas` catalogue for pickup / drop-off (read-only for members) |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -32,7 +33,7 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 ### Quick check after applying
 Run in the SQL editor:
 ```sql
-select count(*) from pg_tables where schemaname = 'public';           -- 16
+select count(*) from pg_tables where schemaname = 'public';           -- 17 (16 before migration 10)
 select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in
  ('upsert_my_commute_post','match_feed','approve_seat_request','open_chat_room'); -- 4 rows
 ```
@@ -77,6 +78,7 @@ Functions raise PostgREST errors: HTTP status from the code, stable snake_case *
 | `blocks` | own | insert / delete own |
 | `reports` | own | insert |
 | `ratings` | where you are rater or ratee | insert for a booking you shared (confirmed/completed) |
+| `areas` | active rows | none (edit in the dashboard; see below) |
 
 ### Functions (supabase `postgrest.rpc(...)`)
 | Function | Params | Returns | Notes |
@@ -101,6 +103,9 @@ Change events (respecting security rules) are published for `chat_messages`, `ch
 ### Storage
 - `avatars` (public): upload to `avatars/<user id>/<file>`; JPEG/PNG/WebP, max 2 MB.
 - `verification-docs` (private): upload to `verification-docs/<user id>/<file>`; JPEG/PNG/PDF, max 5 MB; only the owner (and reviewers) can read.
+
+### Areas
+`areas` (`id, name, city, lat, lng, kind, sort_order, coords_verified, is_active`) is the pickup / drop-off list the app shows until map search exists. Rows with `coords_verified = false` are approximate centres: open the place in Google Maps, right-click it, copy the coordinates, update `lat` / `lng` in **Table Editor → areas** and set `coords_verified = true`. Add new areas the same way (lower-case `id` with dashes). Set `is_active = false` to hide one.
 
 ## 4. Not done yet
 - Expiring old posts (a scheduled job), notifications table and push sending (Edge Function), Google Routes proxy (Edge Function), route groups, account deletion, an admin/reviewer app.
