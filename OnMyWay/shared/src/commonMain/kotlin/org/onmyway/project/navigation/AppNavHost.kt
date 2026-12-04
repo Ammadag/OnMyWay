@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -14,9 +17,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import org.koin.compose.koinInject
 import org.onmyway.project.core.designsystem.components.FloatingBottomBar
 import org.onmyway.project.core.designsystem.components.TopLevelTab
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.model.SessionState
+import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.feature.auth.presentation.WelcomeRoute
 import org.onmyway.project.feature.chat.presentation.ChatListRoute
 import org.onmyway.project.feature.chat.presentation.ChatThreadRoute
@@ -32,13 +38,43 @@ import org.onmyway.project.feature.verification.presentation.VerificationCenterS
 fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    authRepository: AuthRepository = koinInject(),
+    sessionViewModel: AppSessionViewModel = viewModel { AppSessionViewModel(authRepository) },
 ) {
+    val sessionState by sessionViewModel.session.collectAsStateWithLifecycle()
+
     val backStack by navController.currentBackStackEntryAsState()
+    val currentDestination = backStack?.destination
+
+    LaunchedEffect(sessionState, currentDestination) {
+        when (sessionState) {
+            is SessionState.SignedIn -> {
+                if (currentDestination?.hasRoute<Route.Auth>() == true) {
+                    navController.navigate(Route.Home) {
+                        popUpTo(Route.Auth) { inclusive = true }
+                    }
+                }
+            }
+            SessionState.SignedOut -> {
+                if (currentDestination != null &&
+                    !currentDestination.hasRoute<Route.Splash>() &&
+                    !currentDestination.hasRoute<Route.Auth>()
+                ) {
+                    val rootId = navController.graph.id
+                    navController.navigate(Route.Auth) {
+                        popUpTo(rootId) { inclusive = true }
+                    }
+                }
+            }
+            SessionState.Unknown -> {}
+        }
+    }
+
     val tab = when {
-        backStack?.destination?.hasRoute<Route.Home>() == true -> TopLevelTab.Today
-        backStack?.destination?.hasRoute<Route.MyRides>() == true -> TopLevelTab.Rides
-        backStack?.destination?.hasRoute<Route.ChatList>() == true -> TopLevelTab.Chats
-        backStack?.destination?.hasRoute<Route.Profile>() == true -> TopLevelTab.You
+        currentDestination?.hasRoute<Route.Home>() == true -> TopLevelTab.Today
+        currentDestination?.hasRoute<Route.MyRides>() == true -> TopLevelTab.Rides
+        currentDestination?.hasRoute<Route.ChatList>() == true -> TopLevelTab.Chats
+        currentDestination?.hasRoute<Route.Profile>() == true -> TopLevelTab.You
         else -> null
     }
 
@@ -55,18 +91,21 @@ fun AppNavHost(
             modifier = Modifier.fillMaxSize(),
         ) {
             composable<Route.Splash> {
-                SplashRoute(onDone = {
-                    navController.navigate(Route.Auth) {
-                        popUpTo(Route.Splash) { inclusive = true }
-                    }
-                })
+                SplashRoute(
+                    onNavigateToToday = {
+                        navController.navigate(Route.Home) {
+                            popUpTo(Route.Splash) { inclusive = true }
+                        }
+                    },
+                    onNavigateToWelcome = {
+                        navController.navigate(Route.Auth) {
+                            popUpTo(Route.Splash) { inclusive = true }
+                        }
+                    },
+                )
             }
             composable<Route.Auth> {
-                WelcomeRoute(onSignedIn = {
-                    navController.navigate(Route.Home) {
-                        popUpTo(Route.Auth) { inclusive = true }
-                    }
-                })
+                WelcomeRoute()
             }
             composable<Route.Home> {
                 TodayRoute(
@@ -109,9 +148,7 @@ fun AppNavHost(
                 ProfileRoute(
                     onOpenVerificationCenter = { navController.navigate(Route.VerificationCenter) },
                     onSignOut = {
-                        navController.navigate(Route.Auth) {
-                            popUpTo(Route.Home) { inclusive = true }
-                        }
+                        // Navigation handled by session observer in AppNavHost
                     },
                 )
             }

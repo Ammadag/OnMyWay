@@ -50,6 +50,7 @@ private class FakeSyncOutboxDao : SyncOutboxDao {
     override suspend fun openCountFor(type: SyncEntityType, entityId: String): Int {
         return items.count { it.entityType == type && it.entityId == entityId && it.status != OutboxStatus.FAILED_PERMANENT }
     }
+    override suspend fun deleteAll() { items.clear() }
 }
 
 private class FakeExecutor(

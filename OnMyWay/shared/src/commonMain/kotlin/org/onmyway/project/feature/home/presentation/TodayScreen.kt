@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
+import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.ProfileRepository
 import org.onmyway.project.core.designsystem.components.AvatarStack
 import org.onmyway.project.core.designsystem.components.AvatarTone
 import org.onmyway.project.core.designsystem.components.DarkCard
@@ -53,7 +56,9 @@ fun TodayRoute(
     onOpenChat: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenCreatePost: () -> Unit,
-    viewModel: TodayViewModel = viewModel { TodayViewModel() },
+    authRepository: AuthRepository = koinInject(),
+    profileRepository: ProfileRepository = koinInject(),
+    viewModel: TodayViewModel = viewModel { TodayViewModel(authRepository, profileRepository) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

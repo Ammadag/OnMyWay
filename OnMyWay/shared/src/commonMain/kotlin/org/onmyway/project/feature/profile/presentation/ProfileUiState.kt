@@ -8,6 +8,7 @@ data class ProfileUiState(
     val subtitle: String = "",
     val stats: List<Pair<String, String>> = emptyList(),
     val steps: List<VerificationStepUi> = emptyList(),
+    val errorMessage: String? = null,
 )
 
 data class VerificationStepUi(

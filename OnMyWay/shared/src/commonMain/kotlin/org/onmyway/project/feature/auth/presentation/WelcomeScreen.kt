@@ -1,8 +1,10 @@
 package org.onmyway.project.feature.auth.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,13 +30,18 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
+import org.onmyway.project.core.auth.rememberSignInLauncher
+import org.onmyway.project.core.config.AppConfig
 import org.onmyway.project.core.designsystem.components.AvatarTone
 import org.onmyway.project.core.designsystem.components.OmwAvatar
 import org.onmyway.project.core.designsystem.components.OmwButton
 import org.onmyway.project.core.designsystem.components.OmwButtonStyle
+import org.onmyway.project.core.designsystem.components.OmwCard
 import org.onmyway.project.core.designsystem.components.PrivacyNote
 import org.onmyway.project.core.designsystem.components.RouteMapArt
 import org.onmyway.project.core.designsystem.components.RouteMapStyle
@@ -44,15 +51,21 @@ import org.onmyway.project.core.designsystem.theme.OmwTheme
 
 @Composable
 fun WelcomeRoute(
-    onSignedIn: () -> Unit,
-    viewModel: WelcomeViewModel = viewModel { WelcomeViewModel() },
+    appConfig: AppConfig = koinInject(),
+    viewModel: WelcomeViewModel = viewModel { WelcomeViewModel(showApple = appConfig.appleSignInEnabled) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val launcher = rememberSignInLauncher { viewModel.onIntent(WelcomeUiIntent.SignInFinished(it)) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.onIntent(WelcomeUiIntent.ScreenResumed)
+        onPauseOrDispose {}
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                WelcomeUiEffect.SignedIn -> onSignedIn()
+                WelcomeUiEffect.StartGoogleSignIn -> launcher.startGoogle()
             }
         }
     }
@@ -197,7 +210,7 @@ fun WelcomeScreen(
         ) {
             if (state.isSigningIn) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     color = colors.lime,
                 )
             } else {
@@ -208,14 +221,43 @@ fun WelcomeScreen(
                     onClick = { onIntent(WelcomeUiIntent.GoogleClicked) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (state.showApple) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OmwButton(
+                        text = "Continue with Apple",
+                        style = OmwButtonStyle.OnDarkOutline,
+                        large = true,
+                        onClick = { onIntent(WelcomeUiIntent.AppleClicked) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            if (state.errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OmwButton(
-                    text = "Continue with Apple",
-                    style = OmwButtonStyle.OnDarkOutline,
-                    large = true,
-                    onClick = { onIntent(WelcomeUiIntent.AppleClicked) },
+                OmwCard(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    padding = PaddingValues(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = state.errorMessage,
+                            style = type.body,
+                            color = colors.danger,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OmwButton(
+                            text = "OK",
+                            style = OmwButtonStyle.Secondary,
+                            onClick = { onIntent(WelcomeUiIntent.ErrorDismissed) },
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

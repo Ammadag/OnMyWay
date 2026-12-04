@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +26,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
 import org.onmyway.project.core.designsystem.components.AvatarTone
 import org.onmyway.project.core.designsystem.components.DarkHeader
 import org.onmyway.project.core.designsystem.components.OmwAvatar
+import org.onmyway.project.core.designsystem.components.OmwButton
+import org.onmyway.project.core.designsystem.components.OmwButtonStyle
 import org.onmyway.project.core.designsystem.components.OmwCard
 import org.onmyway.project.core.designsystem.components.OmwPill
 import org.onmyway.project.core.designsystem.components.PillTone
@@ -41,12 +45,16 @@ import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.ProfileRepository
 
 @Composable
 fun ProfileRoute(
     onOpenVerificationCenter: () -> Unit,
     onSignOut: () -> Unit,
-    viewModel: ProfileViewModel = viewModel { ProfileViewModel() },
+    authRepository: AuthRepository = koinInject(),
+    profileRepository: ProfileRepository = koinInject(),
+    viewModel: ProfileViewModel = viewModel { ProfileViewModel(authRepository, profileRepository) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -132,11 +140,38 @@ fun ProfileScreen(
             }
         }
 
+        // Error message card
+        if (state.errorMessage != null) {
+            OmwCard(
+                modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+                padding = PaddingValues(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = state.errorMessage,
+                        style = type.body,
+                        color = colors.danger,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OmwButton(
+                        text = "OK",
+                        style = OmwButtonStyle.Secondary,
+                        onClick = { onIntent(ProfileUiIntent.ErrorDismissed) },
+                    )
+                }
+            }
+        }
+
         // 2. Trust & Verification Card
         val doneCount = state.steps.count { it.status == VerificationRowStatus.Done }
         OmwCard(
             shape = OmwShapes.cardL,
-            padding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            padding = PaddingValues(16.dp),
             modifier = Modifier.padding(horizontal = 20.dp).padding(top = 18.dp),
         ) {
             Row(
@@ -194,7 +229,7 @@ fun ProfileScreen(
                 modifier = Modifier
                     .weight(1f)
                     .clickable { onIntent(ProfileUiIntent.PrivacyClicked) },
-                padding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+                padding = PaddingValues(14.dp),
             ) {
                 Icon(imageVector = OmwIcons.Lock, contentDescription = null, tint = colors.text)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -205,7 +240,7 @@ fun ProfileScreen(
                 modifier = Modifier
                     .weight(1f)
                     .clickable { onIntent(ProfileUiIntent.SignOutClicked) },
-                padding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+                padding = PaddingValues(14.dp),
             ) {
                 Icon(imageVector = OmwIcons.SignOut, contentDescription = null, tint = colors.danger)
                 Spacer(modifier = Modifier.height(6.dp))

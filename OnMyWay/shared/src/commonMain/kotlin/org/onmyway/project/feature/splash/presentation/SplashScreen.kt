@@ -17,19 +17,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
 import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.repository.AuthRepository
 
 @Composable
 fun SplashRoute(
-    onDone: () -> Unit,
-    viewModel: SplashViewModel = viewModel { SplashViewModel() },
+    onNavigateToToday: () -> Unit,
+    onNavigateToWelcome: () -> Unit,
+    authRepository: AuthRepository = koinInject(),
+    viewModel: SplashViewModel = viewModel { SplashViewModel(authRepository) },
 ) {
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                SplashUiEffect.NavigateNext -> onDone()
+                SplashUiEffect.NavigateToToday -> onNavigateToToday()
+                SplashUiEffect.NavigateToWelcome -> onNavigateToWelcome()
             }
         }
     }
