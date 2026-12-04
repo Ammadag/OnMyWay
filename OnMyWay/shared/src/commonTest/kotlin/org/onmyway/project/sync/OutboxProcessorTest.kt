@@ -50,6 +50,14 @@ private class FakeSyncOutboxDao : SyncOutboxDao {
     override suspend fun openCountFor(type: SyncEntityType, entityId: String): Int {
         return items.count { it.entityType == type && it.entityId == entityId && it.status != OutboxStatus.FAILED_PERMANENT }
     }
+    override fun observeOpenCount(): Flow<Int> = flowOf(items.count { it.status != OutboxStatus.FAILED_PERMANENT })
+    override suspend fun retryFailed(entityId: String, now: Instant) {
+        items.forEachIndexed { i, item ->
+            if (item.entityId == entityId && item.status == OutboxStatus.FAILED_PERMANENT) {
+                items[i] = item.copy(status = OutboxStatus.PENDING, attemptCount = 0, nextAttemptAt = now)
+            }
+        }
+    }
     override suspend fun deleteAll() { items.clear() }
 }
 
