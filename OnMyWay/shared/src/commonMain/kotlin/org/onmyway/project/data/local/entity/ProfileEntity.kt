@@ -1,5 +1,6 @@
 package org.onmyway.project.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
@@ -12,7 +13,10 @@ data class ProfileEntity(
     val displayName: String,
     val bio: String?,
     val avatarUrl: String?,
+    @ColumnInfo(defaultValue = "0") val phoneVerified: Boolean,
     val verificationStatus: VerificationStatus,
+    @ColumnInfo(defaultValue = "0") val licenceVerified: Boolean,
+    val homeAreaTitle: String?,
     val hasVerifiedVehicle: Boolean,
     val syncStatus: SyncStatus,
     val version: Long,

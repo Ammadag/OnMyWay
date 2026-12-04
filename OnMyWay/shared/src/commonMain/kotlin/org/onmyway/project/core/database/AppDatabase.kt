@@ -1,5 +1,6 @@
 package org.onmyway.project.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -27,7 +28,10 @@ import org.onmyway.project.data.local.entity.SyncOutboxEntity
         ProfileEntity::class,
         SyncOutboxEntity::class,
     ],
-    version = 1
+    version = 2,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2)
+    ]
 )
 @TypeConverters(RoomTypeConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)

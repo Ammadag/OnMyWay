@@ -1,10 +1,15 @@
 package org.onmyway.project.core.di
 
+import kotlin.time.Clock
 import org.koin.dsl.module
 import org.onmyway.project.core.database.AppDatabase
 import org.onmyway.project.data.local.LocalDataCleaner
+import org.onmyway.project.data.remote.ProfileRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
 import org.onmyway.project.data.repository.AuthRepositoryImpl
+import org.onmyway.project.data.repository.ProfileRepositoryImpl
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.ProfileRepository
 
 val repositoryModule = module {
     single { get<AppDatabase>().myCommutePostDao() }
@@ -13,6 +18,8 @@ val repositoryModule = module {
     single { get<AppDatabase>().syncOutboxDao() }
     single { LocalDataCleaner(get(), get(), get(), get()) }
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
+    single<ProfileRemoteDataSource> { SupabaseProfileRemoteDataSource(get()) }
+    single<ProfileRepository> { ProfileRepositoryImpl(get(), get(), Clock.System) }
 }
 
 val useCaseModule = module {
