@@ -201,11 +201,15 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             state.steps.forEach { step ->
-                val icon = when (step.kind) {
-                    StepKind.Phone -> OmwIcons.Check
-                    StepKind.Cnic -> OmwIcons.Clock
-                    StepKind.Licence -> OmwIcons.IdCard
-                    StepKind.Car -> OmwIcons.Car
+                val icon = when (step.status) {
+                    VerificationRowStatus.Done -> OmwIcons.Check
+                    VerificationRowStatus.InReview -> OmwIcons.Clock
+                    VerificationRowStatus.Todo -> when (step.kind) {
+                        StepKind.Phone -> OmwIcons.Phone
+                        StepKind.Cnic -> OmwIcons.IdCard
+                        StepKind.Licence -> OmwIcons.IdCard
+                        StepKind.Car -> OmwIcons.Car
+                    }
                 }
                 VerificationRow(
                     icon = icon,

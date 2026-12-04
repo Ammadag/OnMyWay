@@ -396,4 +396,27 @@ object OmwIcons {
             }
         }
     }
+
+    val Phone: ImageVector by lazy {
+        vector("Phone") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 2f)
+                lineTo(15f, 2f)
+                curveTo(16.1f, 2f, 17f, 2.9f, 17f, 4f)
+                lineTo(17f, 20f)
+                curveTo(17f, 21.1f, 16.1f, 22f, 15f, 22f)
+                lineTo(9f, 22f)
+                curveTo(7.9f, 22f, 7f, 21.1f, 7f, 20f)
+                lineTo(7f, 4f)
+                curveTo(7f, 2.9f, 7.9f, 2f, 9f, 2f)
+                moveTo(11f, 18f)
+                lineTo(13f, 18f)
+            }
+        }
+    }
 }
