@@ -70,12 +70,14 @@ class CommutePostRepositoryImpl(
         val ownerId = authRepository.currentUserId()
             ?: return AppResult.Error(AppError.Auth("Not signed in"))
         val now = clock.now()
-        val existing = dao.getById(id)
-        val currentVersion = existing?.post?.version ?: 0L
-        val (postEntity, offerEntity, requestEntity) = draft.toEntities(id, ownerId, now, version = currentVersion)
 
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
+                // Read the version inside the write lock so a sync finishing at the same
+                // moment can't be overwritten with an older version.
+                val currentVersion = dao.getById(id)?.post?.version ?: 0L
+                val (postEntity, offerEntity, requestEntity) =
+                    draft.toEntities(id, ownerId, now, version = currentVersion)
                 dao.upsertPost(postEntity)
                 offerEntity?.let { dao.upsertOffer(it) }
                 requestEntity?.let { dao.upsertRequest(it) }
@@ -131,7 +133,10 @@ class CommutePostRepositoryImpl(
             transactor.immediateTransaction {
                 for (dto in dtos) {
                     val local = dao.getById(dto.id)
-                    if (local != null && local.post.syncStatus != SyncStatus.SYNCED) {
+                    if (local != null && local.post.syncStatus == SyncStatus.CONFLICT) {
+                        // Server wins until a conflict screen exists: drop the stale local edit.
+                        database.syncOutboxDao().deleteFailedFor(dto.id)
+                    } else if (local != null && local.post.syncStatus != SyncStatus.SYNCED) {
                         // Offline-first: do not overwrite unsynced local pending row
                         continue
                     }

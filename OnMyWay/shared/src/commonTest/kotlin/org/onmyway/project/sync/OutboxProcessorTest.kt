@@ -58,6 +58,9 @@ private class FakeSyncOutboxDao : SyncOutboxDao {
             }
         }
     }
+    override suspend fun deleteFailedFor(entityId: String) {
+        items.removeAll { it.entityId == entityId && it.status == OutboxStatus.FAILED_PERMANENT }
+    }
     override suspend fun deleteAll() { items.clear() }
 }
 

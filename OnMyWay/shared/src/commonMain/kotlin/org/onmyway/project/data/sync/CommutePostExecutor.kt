@@ -95,6 +95,9 @@ class CommutePostExecutor(
             val msg = e.message.orEmpty()
             when {
                 e.statusCode == 409 || msg.contains("version_conflict") -> ExecutionResult.Conflict
+                // Expired session, timeout or rate limit: try again later instead of giving up.
+                e.statusCode == 401 || e.statusCode == 408 || e.statusCode == 429 ->
+                    ExecutionResult.RetryableFailure(msg.ifBlank { "HTTP ${e.statusCode}" })
                 e.statusCode in 400..499 -> ExecutionResult.PermanentFailure(msg.ifBlank { "HTTP ${e.statusCode}" })
                 else -> ExecutionResult.RetryableFailure(msg.ifBlank { "HTTP ${e.statusCode}" })
             }

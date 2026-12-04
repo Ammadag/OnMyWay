@@ -38,6 +38,9 @@ interface SyncOutboxDao {
     @Query("UPDATE sync_outbox SET status = 'PENDING', attemptCount = 0, nextAttemptAt = :now WHERE entityId = :entityId AND status = 'FAILED_PERMANENT'")
     suspend fun retryFailed(entityId: String, now: Instant)
 
+    @Query("DELETE FROM sync_outbox WHERE entityId = :entityId AND status = 'FAILED_PERMANENT'")
+    suspend fun deleteFailedFor(entityId: String)
+
     @Query("DELETE FROM sync_outbox")
     suspend fun deleteAll()
 }
