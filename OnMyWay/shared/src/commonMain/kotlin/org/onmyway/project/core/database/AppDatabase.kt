@@ -6,10 +6,12 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
+import org.onmyway.project.data.local.dao.AreaDao
 import org.onmyway.project.data.local.dao.FeedDao
 import org.onmyway.project.data.local.dao.MyCommutePostDao
 import org.onmyway.project.data.local.dao.ProfileDao
 import org.onmyway.project.data.local.dao.SyncOutboxDao
+import org.onmyway.project.data.local.entity.AreaEntity
 import org.onmyway.project.data.local.entity.FeedPostEntity
 import org.onmyway.project.data.local.entity.FeedQueryEntity
 import org.onmyway.project.data.local.entity.MyCommutePostEntity
@@ -27,10 +29,12 @@ import org.onmyway.project.data.local.entity.SyncOutboxEntity
         FeedQueryEntity::class,
         ProfileEntity::class,
         SyncOutboxEntity::class,
+        AreaEntity::class,
     ],
-    version = 2,
+    version = 3,
     autoMigrations = [
-        AutoMigration(from = 1, to = 2)
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
     ]
 )
 @TypeConverters(RoomTypeConverters::class)
@@ -40,6 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun feedDao(): FeedDao
     abstract fun profileDao(): ProfileDao
     abstract fun syncOutboxDao(): SyncOutboxDao
+    abstract fun areaDao(): AreaDao
 }
 
 @Suppress("KotlinNoActualForExpect")
