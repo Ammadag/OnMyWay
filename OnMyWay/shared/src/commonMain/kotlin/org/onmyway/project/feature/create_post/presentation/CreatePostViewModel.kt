@@ -1,22 +1,113 @@
 package org.onmyway.project.feature.create_post.presentation
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.presentation.MviViewModel
+import org.onmyway.project.domain.model.Area
+import org.onmyway.project.domain.model.CommutePostDetails
+import org.onmyway.project.domain.model.CommutePostDraft
+import org.onmyway.project.domain.model.CommutePostType
+import org.onmyway.project.domain.model.CommuteSchedule
+import org.onmyway.project.domain.model.Place
+import org.onmyway.project.domain.model.PostVisibility
+import org.onmyway.project.domain.repository.AreaRepository
+import org.onmyway.project.domain.repository.CommutePostRepository
 
-class CreatePostViewModel : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(CreatePostUiState()) {
+class CreatePostViewModel(
+    private val areaRepository: AreaRepository,
+    private val commutePostRepository: CommutePostRepository,
+) : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(CreatePostUiState()) {
+
+    private var allAreas: List<Area> = emptyList()
+
+    init {
+        viewModelScope.launch {
+            areaRepository.observeAreas().distinctUntilChanged().collectLatest { areas ->
+                allAreas = areas
+                updateFilteredAreas()
+            }
+        }
+        viewModelScope.launch {
+            areaRepository.refreshAreas()
+        }
+    }
+
+    private fun updateFilteredAreas() {
+        val query = currentState.areaQuery.trim()
+        val filtered = if (query.isBlank()) {
+            allAreas
+        } else {
+            allAreas.filter {
+                it.name.contains(query, ignoreCase = true) || it.city.contains(query, ignoreCase = true)
+            }
+        }
+        val uis = filtered.map { AreaUi(it.id, it.name, it.city, it.point) }
+        setState { copy(areas = uis) }
+    }
 
     override fun onIntent(intent: CreatePostUiIntent) {
         when (intent) {
-            is CreatePostUiIntent.KindSelected -> setState { copy(kind = intent.kind) }
-            is CreatePostUiIntent.PickupChanged -> setState {
-                copy(pickup = intent.value, errors = errors - "pickup")
+            is CreatePostUiIntent.KindSelected -> setState { copy(kind = intent.kind, errors = emptyMap()) }
+            is CreatePostUiIntent.AreaPickerOpened -> {
+                setState { copy(areaPicker = intent.target, areaQuery = "") }
+                updateFilteredAreas()
             }
-            is CreatePostUiIntent.DropOffChanged -> setState {
-                copy(dropOff = intent.value, errors = errors - "dropOff")
+            CreatePostUiIntent.AreaPickerClosed -> setState { copy(areaPicker = null) }
+            is CreatePostUiIntent.AreaQueryChanged -> {
+                setState { copy(areaQuery = intent.query) }
+                updateFilteredAreas()
             }
-            is CreatePostUiIntent.LeaveWindowChanged -> setState {
-                copy(leaveWindow = intent.value, errors = errors - "leaveWindow")
+            is CreatePostUiIntent.AreaPicked -> {
+                val targetArea = allAreas.firstOrNull { it.id == intent.areaId }
+                if (targetArea != null) {
+                    when (currentState.areaPicker) {
+                        AreaPickerTarget.Pickup -> setState {
+                            copy(
+                                pickup = targetArea,
+                                areaPicker = null,
+                                errors = errors - "pickup" - "sameArea",
+                            )
+                        }
+                        AreaPickerTarget.DropOff -> setState {
+                            copy(
+                                dropOff = targetArea,
+                                areaPicker = null,
+                                errors = errors - "dropOff" - "sameArea",
+                            )
+                        }
+                        null -> {}
+                    }
+                }
             }
-            is CreatePostUiIntent.ArriveByChanged -> setState { copy(arriveBy = intent.value) }
+            is CreatePostUiIntent.TimeChipClicked -> setState { copy(timePicker = intent.target) }
+            CreatePostUiIntent.TimePickerClosed -> setState { copy(timePicker = null) }
+            is CreatePostUiIntent.TimePicked -> {
+                when (currentState.timePicker) {
+                    TimeTarget.From -> setState {
+                        copy(
+                            departFrom = intent.time,
+                            timePicker = null,
+                            errors = errors - "departFrom" - "window",
+                        )
+                    }
+                    TimeTarget.To -> setState {
+                        copy(
+                            departTo = intent.time,
+                            timePicker = null,
+                            errors = errors - "departTo" - "window",
+                        )
+                    }
+                    TimeTarget.ArriveBy -> setState {
+                        copy(arriveBy = intent.time, timePicker = null)
+                    }
+                    null -> {}
+                }
+            }
             is CreatePostUiIntent.DayToggled -> setState {
                 val newDays = if (days.contains(intent.day)) days - intent.day else days + intent.day
                 copy(days = newDays, errors = errors - "days")
@@ -27,30 +118,123 @@ class CreatePostViewModel : MviViewModel<CreatePostUiState, CreatePostUiIntent, 
             CreatePostUiIntent.SeatsOfferedIncrement -> setState {
                 copy(seatsOffered = (seatsOffered + 1).coerceAtMost(6))
             }
-            is CreatePostUiIntent.FuelShareChanged -> setState { copy(fuelShare = intent.value) }
+            is CreatePostUiIntent.FuelShareChanged -> setState {
+                copy(fuelSharePkr = intent.value.filter { it.isDigit() }.take(6))
+            }
             CreatePostUiIntent.SeatsNeededDecrement -> setState {
                 copy(seatsNeeded = (seatsNeeded - 1).coerceAtLeast(1))
             }
             CreatePostUiIntent.SeatsNeededIncrement -> setState {
                 copy(seatsNeeded = (seatsNeeded + 1).coerceAtMost(4))
             }
-            is CreatePostUiIntent.BudgetChanged -> setState { copy(budget = intent.value) }
+            is CreatePostUiIntent.BudgetMinChanged -> setState {
+                copy(
+                    budgetMinPkr = intent.value.filter { it.isDigit() }.take(6),
+                    errors = errors - "budget",
+                )
+            }
+            is CreatePostUiIntent.BudgetMaxChanged -> setState {
+                copy(
+                    budgetMaxPkr = intent.value.filter { it.isDigit() }.take(6),
+                    errors = errors - "budget",
+                )
+            }
             CreatePostUiIntent.CloseClicked -> sendEffect(CreatePostUiEffect.Close)
             CreatePostUiIntent.PublishClicked -> publish()
+            CreatePostUiIntent.ErrorDismissed -> setState { copy(errorMessage = null) }
         }
     }
 
     private fun publish() {
+        val state = currentState
         val newErrors = mutableMapOf<String, String>()
-        if (currentState.pickup.isBlank()) newErrors["pickup"] = "Add a pickup area"
-        if (currentState.dropOff.isBlank()) newErrors["dropOff"] = "Add a drop-off area"
-        if (currentState.leaveWindow.isBlank()) newErrors["leaveWindow"] = "Add a departure time"
-        if (currentState.days.isEmpty()) newErrors["days"] = "Pick at least one day"
+
+        if (state.pickup == null) newErrors["pickup"] = "Choose a pickup area"
+        if (state.dropOff == null) newErrors["dropOff"] = "Choose a drop-off area"
+        if (state.pickup != null && state.dropOff != null && state.pickup.id == state.dropOff.id) {
+            newErrors["sameArea"] = "Pickup and drop-off must be different"
+        }
+        if (state.departFrom == null) newErrors["departFrom"] = "Pick a departure time"
+        if (state.days.isEmpty()) newErrors["days"] = "Pick at least one day"
+
+        val from = state.departFrom
+        val to = state.departTo ?: from?.let { LocalTime.fromSecondOfDay((it.toSecondOfDay() + 900) % 86400) }
+
+        if (from != null && to != null && to.toSecondOfDay() <= from.toSecondOfDay()) {
+            newErrors["window"] = "The second time must be after the first"
+        }
+
+        val minBudget = state.budgetMinPkr.toLongOrNull()
+        val maxBudget = state.budgetMaxPkr.toLongOrNull()
+        if (minBudget != null && maxBudget != null && maxBudget < minBudget) {
+            newErrors["budget"] = "Max must be at least the min"
+        }
 
         if (newErrors.isNotEmpty()) {
             setState { copy(errors = newErrors) }
+            return
+        }
+
+        val pickupArea = state.pickup!!
+        val dropOffArea = state.dropOff!!
+
+        val draftType = if (state.kind == PostKind.Offer) CommutePostType.RIDE_OFFER else CommutePostType.RIDE_REQUEST
+        val fuelSharePkr = state.fuelSharePkr.toLongOrNull()
+
+        val details: CommutePostDetails = if (state.kind == PostKind.Offer) {
+            CommutePostDetails.Offer(
+                vehicleId = null,
+                totalSeats = state.seatsOffered,
+                availableSeats = state.seatsOffered,
+                fuelShareSuggestionPkr = fuelSharePkr,
+                pickupRadiusMeters = 500,
+                dropOffRadiusMeters = 500,
+                acAvailable = true,
+                smokingAllowed = false,
+            )
         } else {
-            // TODO(feature-create-post): map to CommutePostDraft and call CommutePostRepository.createPost
+            CommutePostDetails.Request(
+                seatsNeeded = state.seatsNeeded,
+                budgetMinPkr = minBudget,
+                budgetMaxPkr = maxBudget,
+                latestArrival = state.arriveBy,
+                canWalkToPickup = true,
+            )
+        }
+
+        val draft = CommutePostDraft(
+            type = draftType,
+            pickup = Place(pickupArea.name, pickupArea.point),
+            dropOff = Place(dropOffArea.name, dropOffArea.point),
+            schedule = CommuteSchedule(
+                departureFrom = from!!,
+                departureTo = to!!,
+                days = state.days,
+                timeZoneId = "Asia/Karachi",
+            ),
+            note = null,
+            visibility = PostVisibility.PUBLIC,
+            details = details,
+        )
+
+        setState { copy(isPublishing = true, errorMessage = null) }
+
+        viewModelScope.launch {
+            val result = commutePostRepository.createPost(draft)
+            when (result) {
+                is AppResult.Success -> {
+                    setState { copy(isPublishing = false) }
+                    sendEffect(CreatePostUiEffect.Published)
+                }
+                is AppResult.Error -> {
+                    setState {
+                        copy(
+                            isPublishing = false,
+                            errorMessage = "Couldn't create post. Please try again.",
+                        )
+                    }
+                }
+            }
         }
     }
 }

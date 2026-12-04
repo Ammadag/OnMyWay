@@ -1,15 +1,30 @@
 package org.onmyway.project.feature.create_post.presentation
 
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import org.onmyway.project.core.common.GeoPoint
+import org.onmyway.project.domain.model.Area
 
 enum class PostKind { Offer, Request }
 
+enum class AreaPickerTarget { Pickup, DropOff }
+
+enum class TimeTarget { From, To, ArriveBy }
+
+data class AreaUi(
+    val id: String,
+    val name: String,
+    val city: String,
+    val point: GeoPoint,
+)
+
 data class CreatePostUiState(
     val kind: PostKind = PostKind.Offer,
-    val pickup: String = "",
-    val dropOff: String = "",
-    val leaveWindow: String = "",
-    val arriveBy: String = "",
+    val pickup: Area? = null,
+    val dropOff: Area? = null,
+    val departFrom: LocalTime? = null,
+    val departTo: LocalTime? = null,
+    val arriveBy: LocalTime? = null,
     val days: Set<DayOfWeek> = setOf(
         DayOfWeek.MONDAY,
         DayOfWeek.TUESDAY,
@@ -18,10 +33,16 @@ data class CreatePostUiState(
         DayOfWeek.FRIDAY,
     ),
     val seatsOffered: Int = 3,
-    val fuelShare: String = "",
+    val fuelSharePkr: String = "",
     val seatsNeeded: Int = 1,
-    val budget: String = "",
+    val budgetMinPkr: String = "",
+    val budgetMaxPkr: String = "",
+    val areaPicker: AreaPickerTarget? = null,
+    val timePicker: TimeTarget? = null,
+    val areas: List<AreaUi> = emptyList(),
+    val areaQuery: String = "",
     val isPublishing: Boolean = false,
+    val errorMessage: String? = null,
     val errors: Map<String, String> = emptyMap(),
 ) {
     val publishLabel get() = if (kind == PostKind.Offer) "Publish ride offer" else "Publish ride request"
