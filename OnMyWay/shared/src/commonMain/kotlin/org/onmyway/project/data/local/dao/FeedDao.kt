@@ -31,4 +31,10 @@ interface FeedDao {
 
     @Query("DELETE FROM feed_posts WHERE queryKey NOT IN (SELECT queryKey FROM feed_queries)")
     suspend fun deleteOrphanedPosts()
+
+    @Query("DELETE FROM feed_posts")
+    suspend fun deleteAllPosts()
+
+    @Query("DELETE FROM feed_queries")
+    suspend fun deleteAllQueries()
 }

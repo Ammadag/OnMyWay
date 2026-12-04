@@ -6,7 +6,6 @@ import org.onmyway.project.domain.model.SessionState
 
 interface AuthRepository {
     val session: Flow<SessionState>
-    suspend fun signInWithGoogle(): AppResult<Unit>
-    suspend fun signInWithApple(): AppResult<Unit>
+    fun currentUserId(): String?
     suspend fun signOut(): AppResult<Unit>
 }

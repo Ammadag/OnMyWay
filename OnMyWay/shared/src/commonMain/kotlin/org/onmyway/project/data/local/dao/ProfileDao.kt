@@ -13,4 +13,7 @@ interface ProfileDao {
 
     @Upsert
     suspend fun upsert(profile: ProfileEntity)
+
+    @Query("DELETE FROM profiles")
+    suspend fun deleteAll()
 }

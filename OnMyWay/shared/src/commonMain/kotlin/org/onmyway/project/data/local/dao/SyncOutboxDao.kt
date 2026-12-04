@@ -30,4 +30,7 @@ interface SyncOutboxDao {
 
     @Query("SELECT COUNT(*) FROM sync_outbox WHERE entityType = :type AND entityId = :entityId AND status != 'FAILED_PERMANENT'")
     suspend fun openCountFor(type: SyncEntityType, entityId: String): Int
+
+    @Query("DELETE FROM sync_outbox")
+    suspend fun deleteAll()
 }

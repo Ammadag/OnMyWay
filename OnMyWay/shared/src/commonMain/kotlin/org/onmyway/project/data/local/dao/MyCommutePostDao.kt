@@ -49,4 +49,13 @@ interface MyCommutePostDao {
 
     @Query("DELETE FROM my_commute_posts WHERE id = :id")
     suspend fun hardDelete(id: String)
+
+    @Query("DELETE FROM my_ride_offer_details")
+    suspend fun deleteAllOffers()
+
+    @Query("DELETE FROM my_ride_request_details")
+    suspend fun deleteAllRequests()
+
+    @Query("DELETE FROM my_commute_posts")
+    suspend fun deleteAllPosts()
 }
