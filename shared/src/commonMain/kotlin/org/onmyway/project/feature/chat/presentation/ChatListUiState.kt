@@ -4,6 +4,7 @@ import org.onmyway.project.core.designsystem.components.AvatarTone
 
 data class ChatListUiState(
     val rooms: List<ChatRoomRowUi> = emptyList(),
+    val message: String? = null,
 )
 
 data class ChatRoomRowUi(

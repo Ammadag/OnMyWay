@@ -55,6 +55,7 @@ class ChatListViewModel(
     override fun onIntent(intent: ChatListUiIntent) {
         when (intent) {
             is ChatListUiIntent.RoomClicked -> sendEffect(ChatListUiEffect.OpenThread(intent.roomId))
+            ChatListUiIntent.MessageShown -> setState { copy(message = null) }
         }
     }
 }
