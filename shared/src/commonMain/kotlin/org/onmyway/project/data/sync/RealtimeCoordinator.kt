@@ -1,0 +1,127 @@
+package org.onmyway.project.data.sync
+
+import co.touchlab.kermit.Logger
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
+import org.onmyway.project.core.network.NetworkMonitor
+import org.onmyway.project.domain.model.SessionState
+import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
+import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.SeatRequestRepository
+
+@OptIn(FlowPreview::class)
+class RealtimeCoordinator(
+    private val supabase: SupabaseClient,
+    private val authRepository: AuthRepository,
+    private val chatRepository: ChatRepository,
+    private val seatRequestRepository: SeatRequestRepository,
+    private val bookingRepository: BookingRepository,
+    private val commutePostRepository: CommutePostRepository,
+    private val networkMonitor: NetworkMonitor,
+    private val scope: CoroutineScope,
+) {
+    private var job: Job? = null
+
+    fun start() {
+        if (job != null) return
+        job = scope.launch {
+            authRepository.session.collectLatest { session ->
+                when (session) {
+                    is SessionState.SignedIn -> {
+                        val userId = session.userId
+                        runCatching {
+                            chatRepository.refreshRooms()
+                            seatRequestRepository.refresh()
+                            bookingRepository.refresh()
+                            commutePostRepository.refreshMyPosts()
+                        }
+
+                        val channelName = "omw-user-$userId"
+                        val channel = supabase.channel(channelName)
+
+                        val chatFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "chat_messages" }
+                        val membersFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "chat_room_members" }
+                        val requestsFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "seat_requests" }
+                        val bookingsFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "bookings" }
+
+                        try {
+                            channel.subscribe()
+
+                            val chatJob = launch {
+                                chatFlow.debounce(500.milliseconds).collect { action ->
+                                    runCatching {
+                                        chatRepository.refreshRooms()
+                                        val roomId = (action as? PostgresAction.Insert)?.record?.get("room_id")?.jsonPrimitive?.content
+                                        if (roomId != null) {
+                                            chatRepository.refreshMessages(roomId)
+                                        }
+                                    }
+                                }
+                            }
+
+                            val membersJob = launch {
+                                membersFlow.debounce(500.milliseconds).collect {
+                                    runCatching { chatRepository.refreshRooms() }
+                                }
+                            }
+
+                            val requestsJob = launch {
+                                requestsFlow.debounce(500.milliseconds).collect {
+                                    runCatching {
+                                        seatRequestRepository.refresh()
+                                        commutePostRepository.refreshMyPosts()
+                                    }
+                                }
+                            }
+
+                            val bookingsJob = launch {
+                                bookingsFlow.debounce(500.milliseconds).collect {
+                                    runCatching {
+                                        bookingRepository.refresh()
+                                        commutePostRepository.refreshMyPosts()
+                                    }
+                                }
+                            }
+
+                            val networkJob = launch {
+                                networkMonitor.isOnline.collect { isOnline ->
+                                    if (isOnline) {
+                                        runCatching {
+                                            chatRepository.refreshRooms()
+                                            seatRequestRepository.refresh()
+                                            bookingRepository.refresh()
+                                            commutePostRepository.refreshMyPosts()
+                                        }
+                                    }
+                                }
+                            }
+
+                            joinAll(chatJob, membersJob, requestsJob, bookingsJob, networkJob)
+                        } catch (e: Throwable) {
+                            if (e is CancellationException) throw e
+                            Logger.w(e) { "Realtime failed for user $userId" }
+                        } finally {
+                            runCatching { supabase.realtime.removeChannel(channel) }
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+}

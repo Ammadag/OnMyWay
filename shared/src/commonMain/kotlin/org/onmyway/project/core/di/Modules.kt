@@ -31,6 +31,7 @@ import org.onmyway.project.data.sync.ChatExecutor
 import org.onmyway.project.data.sync.CommutePostExecutor
 import org.onmyway.project.data.sync.OutboxProcessor
 import org.onmyway.project.data.sync.OutboxWriter
+import org.onmyway.project.data.sync.RealtimeCoordinator
 import org.onmyway.project.data.sync.RetryPolicy
 import org.onmyway.project.data.sync.SyncCoordinator
 import org.onmyway.project.data.sync.SyncScheduler
@@ -82,6 +83,7 @@ val repositoryModule = module {
     single { RetryPolicy() }
     single { OutboxProcessor(get(), listOf(get<CommutePostExecutor>(), get<ChatExecutor>()), get(), get(), Clock.System) }
     single { SyncCoordinator(get(), get(), get(), get()) }
+    single { RealtimeCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
     single<SyncScheduler> { SyncSchedulerImpl(get()) }
     single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), Clock.System) }
 
