@@ -35,6 +35,7 @@ import org.onmyway.project.feature.auth.presentation.WelcomeRoute
 import org.onmyway.project.feature.chat.presentation.ChatListRoute
 import org.onmyway.project.feature.chat.presentation.ChatThreadRoute
 import org.onmyway.project.feature.create_post.presentation.CreatePostRoute
+import org.onmyway.project.feature.find_ride.presentation.FindRideRoute
 import org.onmyway.project.feature.home.presentation.TodayRoute
 import org.onmyway.project.feature.my_rides.presentation.MyRidesRoute
 import org.onmyway.project.feature.post_detail.presentation.PostDetailRoute
@@ -130,8 +131,16 @@ fun AppNavHost(
                 TodayRoute(
                     onOpenNotifications = { /* TODO */ },
                     onOpenChat = { roomId -> navController.navigate(Route.ChatThread(roomId)) },
+                    onOpenChats = { navController.navigate(Route.ChatList) },
                     onOpenPost = { postId -> navController.navigate(Route.PostDetail(postId)) },
                     onOpenCreatePost = { navController.navigate(Route.CreatePost) },
+                    onOpenFindRide = { navController.navigate(Route.FindRide) },
+                )
+            }
+            composable<Route.FindRide> {
+                FindRideRoute(
+                    onBack = { navController.popBackStack() },
+                    onOpenPost = { postId -> navController.navigate(Route.PostDetail(postId)) },
                 )
             }
             composable<Route.PostDetail> { backStackEntry ->

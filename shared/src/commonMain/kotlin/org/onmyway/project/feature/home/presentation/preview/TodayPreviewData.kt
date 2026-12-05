@@ -1,9 +1,9 @@
 package org.onmyway.project.feature.home.presentation.preview
 
 import org.onmyway.project.core.designsystem.components.AvatarTone
+import org.onmyway.project.core.designsystem.components.PostRowUi
 import org.onmyway.project.core.designsystem.components.WeekDayStatus
 import org.onmyway.project.core.designsystem.components.WeekDayUi
-import org.onmyway.project.feature.home.presentation.NearbyPostUi
 import org.onmyway.project.feature.home.presentation.TodayRideUi
 import org.onmyway.project.feature.home.presentation.TodayUiState
 
@@ -32,8 +32,8 @@ object TodayPreviewData {
             WeekDayUi("F", WeekDayStatus.Upcoming, "8:05"),
         ),
         nearby = listOf(
-            NearbyPostUi("post-usman", "UT", true, "Usman T. · offering 1 seat", "Naval Anchorage → Blue Area · 8:10"),
-            NearbyPostUi("post-sana", "SM", false, "Sana M. · needs 1 seat", "Jinnah Garden → Jinnah Ave · 8:15"),
+            PostRowUi("post-usman", "UT", true, "Usman T. · 8:10 AM", "Naval Anchorage → Blue Area · 1 seat open"),
+            PostRowUi("post-sana", "SM", false, "Sana M. · 8:15 AM", "Jinnah Garden → Jinnah Ave · needs 1 seat"),
         ),
     )
 

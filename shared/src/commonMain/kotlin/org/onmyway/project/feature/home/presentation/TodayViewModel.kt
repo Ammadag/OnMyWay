@@ -8,13 +8,20 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import org.onmyway.project.core.presentation.MviViewModel
+import org.onmyway.project.core.presentation.toPostRowUi
+import org.onmyway.project.domain.model.CommutePostStatus
 import org.onmyway.project.domain.model.SessionState
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.MatchingRepository
 import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.usecase.myRouteFilter
 
 class TodayViewModel(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val commutePostRepository: CommutePostRepository,
+    private val matchingRepository: MatchingRepository,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<TodayUiState, TodayUiIntent, TodayUiEffect>(
     initialState = TodayUiState(
@@ -36,19 +43,37 @@ class TodayViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            commutePostRepository.observeMyPosts().collectLatest { myPosts ->
+                val activePost = myPosts.filter { it.status == CommutePostStatus.ACTIVE }
+                    .maxByOrNull { it.updatedAt }
+
+                if (activePost == null) {
+                    setState { copy(nearby = emptyList()) }
+                } else {
+                    val filter = myRouteFilter(activePost)
+                    viewModelScope.launch { matchingRepository.refreshFeed(filter) }
+                    matchingRepository.observeFeed(filter).collect { snapshot ->
+                        val rowUis = snapshot.posts.take(5).map { it.toPostRowUi() }
+                        setState { copy(nearby = rowUis) }
+                    }
+                }
+            }
+        }
     }
 
     override fun onIntent(intent: TodayUiIntent) {
         when (intent) {
             TodayUiIntent.NotificationsClicked -> {
-                // TODO(feature-home): open notifications
+                // TODO(notifications)
             }
             TodayUiIntent.MessageDriverClicked -> {
                 currentState.todayRide?.roomId?.let { sendEffect(TodayUiEffect.OpenChat(it)) }
+                    ?: sendEffect(TodayUiEffect.OpenChats)
             }
             TodayUiIntent.ArrivedClicked -> {
                 setState { copy(arrivedSent = !arrivedSent) }
-                // TODO(feature-home): notify driver via chat use case
             }
             TodayUiIntent.PostRouteClicked -> {
                 sendEffect(TodayUiEffect.OpenCreatePost)
@@ -57,7 +82,7 @@ class TodayViewModel(
                 sendEffect(TodayUiEffect.OpenPost(intent.postId))
             }
             TodayUiIntent.FindRideClicked -> {
-                // TODO(feature-home): find ride
+                sendEffect(TodayUiEffect.OpenFindRide)
             }
         }
     }

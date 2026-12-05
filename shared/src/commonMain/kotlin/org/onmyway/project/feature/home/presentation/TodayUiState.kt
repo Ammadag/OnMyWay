@@ -1,6 +1,7 @@
 package org.onmyway.project.feature.home.presentation
 
 import org.onmyway.project.core.designsystem.components.AvatarTone
+import org.onmyway.project.core.designsystem.components.PostRowUi
 import org.onmyway.project.core.designsystem.components.WeekDayUi
 
 data class TodayUiState(
@@ -9,7 +10,7 @@ data class TodayUiState(
     val hasUnreadNotifications: Boolean = false,
     val todayRide: TodayRideUi? = null,
     val week: List<WeekDayUi> = emptyList(),
-    val nearby: List<NearbyPostUi> = emptyList(),
+    val nearby: List<PostRowUi> = emptyList(),
     val arrivedSent: Boolean = false,
 )
 
@@ -24,12 +25,4 @@ data class TodayRideUi(
     val carLine: String,
     val riders: List<Pair<String, AvatarTone>>,
     val roomId: String,
-)
-
-data class NearbyPostUi(
-    val postId: String,
-    val initials: String,
-    val isOffer: Boolean,
-    val title: String,
-    val subtitle: String,
 )

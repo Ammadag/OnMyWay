@@ -1,6 +1,7 @@
 package org.onmyway.project.feature.home.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,21 +27,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
-import org.onmyway.project.domain.repository.AuthRepository
-import org.onmyway.project.domain.repository.ProfileRepository
 import org.onmyway.project.core.designsystem.components.AvatarStack
 import org.onmyway.project.core.designsystem.components.AvatarTone
 import org.onmyway.project.core.designsystem.components.DarkCard
 import org.onmyway.project.core.designsystem.components.DarkHeader
 import org.onmyway.project.core.designsystem.components.IconCircleButton
-import org.onmyway.project.core.designsystem.components.OfferPill
 import org.onmyway.project.core.designsystem.components.OmwAvatar
 import org.onmyway.project.core.designsystem.components.OmwButton
 import org.onmyway.project.core.designsystem.components.OmwButtonStyle
 import org.onmyway.project.core.designsystem.components.OmwCard
 import org.onmyway.project.core.designsystem.components.OmwPill
 import org.onmyway.project.core.designsystem.components.PillTone
-import org.onmyway.project.core.designsystem.components.RequestPill
+import org.onmyway.project.core.designsystem.components.PostRowCard
 import org.onmyway.project.core.designsystem.components.RouteMapArt
 import org.onmyway.project.core.designsystem.components.RouteMapStyle
 import org.onmyway.project.core.designsystem.components.SectionHeader
@@ -49,16 +47,26 @@ import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.MatchingRepository
+import org.onmyway.project.domain.repository.ProfileRepository
 
 @Composable
 fun TodayRoute(
     onOpenNotifications: () -> Unit,
     onOpenChat: (String) -> Unit,
+    onOpenChats: () -> Unit = {},
     onOpenPost: (String) -> Unit,
     onOpenCreatePost: () -> Unit,
+    onOpenFindRide: () -> Unit = {},
     authRepository: AuthRepository = koinInject(),
     profileRepository: ProfileRepository = koinInject(),
-    viewModel: TodayViewModel = viewModel { TodayViewModel(authRepository, profileRepository) },
+    commutePostRepository: CommutePostRepository = koinInject(),
+    matchingRepository: MatchingRepository = koinInject(),
+    viewModel: TodayViewModel = viewModel {
+        TodayViewModel(authRepository, profileRepository, commutePostRepository, matchingRepository)
+    },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -66,8 +74,10 @@ fun TodayRoute(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is TodayUiEffect.OpenChat -> onOpenChat(effect.roomId)
+                TodayUiEffect.OpenChats -> onOpenChats()
                 is TodayUiEffect.OpenPost -> onOpenPost(effect.postId)
                 TodayUiEffect.OpenCreatePost -> onOpenCreatePost()
+                TodayUiEffect.OpenFindRide -> onOpenFindRide()
             }
         }
     }
@@ -102,51 +112,51 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text(text = state.dateLabel, style = type.label, color = colors.onInkMuted)
-                    Spacer(modifier = Modifier.height(3.dp))
-                    val titleText = if (state.greetingName.isBlank()) "Good morning" else "Morning, ${state.greetingName}"
-                    Text(text = titleText, style = type.titleL, color = colors.onInk)
+                    Text(
+                        text = state.dateLabel,
+                        style = type.label.copy(fontSize = 11.sp),
+                        color = colors.onInkMuted,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (state.greetingName.isNotEmpty()) "Salam, ${state.greetingName}" else "Salam!",
+                        style = type.titleM,
+                        color = colors.onInk,
+                    )
                 }
 
                 IconCircleButton(
                     icon = OmwIcons.Bell,
                     contentDescription = "Notifications",
                     onClick = { onIntent(TodayUiIntent.NotificationsClicked) },
-                    onDark = true,
                     badge = state.hasUnreadNotifications,
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Hero Card
-            if (state.todayRide != null) {
-                val ride = state.todayRide
+            val ride = state.todayRide
+            if (ride != null) {
                 DarkCard(shape = OmwShapes.cardL, padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text(text = "TODAY'S RIDE", style = type.overline, color = colors.onInkMuted)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(text = ride.leaveTime, style = type.timeHero, color = colors.onInk)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = ride.inLabel, style = type.bodyStrongL, color = colors.lime)
-                            }
-                        }
-                        OmwPill(text = "Confirmed", tone = PillTone.Lime)
+                        Text(text = "TODAY'S COMMUTE", style = type.overline, color = colors.onInkMuted)
+                        OmwPill(text = ride.inLabel, tone = PillTone.Lime)
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Map box
+                    Text(text = "Leave at ${ride.leaveTime}", style = type.titleL, color = colors.onInk)
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(108.dp)
+                            .height(72.dp)
                             .clip(OmwShapes.cardS),
                     ) {
                         RouteMapArt(style = RouteMapStyle.Compact)
@@ -157,7 +167,7 @@ fun TodayScreen(
                             modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp),
                         )
                         Text(
-                            text = "${ride.dropOffLabel} · ${ride.arriveTime}",
+                            text = if (ride.arriveTime.isNotEmpty()) "${ride.dropOffLabel} · ${ride.arriveTime}" else ride.dropOffLabel,
                             style = type.label.copy(fontSize = 11.sp),
                             color = colors.onInkMuted,
                             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp),
@@ -259,6 +269,7 @@ fun TodayScreen(
                             .height(36.dp)
                             .clip(OmwShapes.pill)
                             .background(colors.ink)
+                            .clickable { onIntent(TodayUiIntent.PostRouteClicked) }
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -272,26 +283,10 @@ fun TodayScreen(
             if (state.nearby.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.nearby.forEach { post ->
-                        OmwCard(
+                        PostRowCard(
+                            row = post,
                             onClick = { onIntent(TodayUiIntent.NearbyPostClicked(post.postId)) },
-                            padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val avatarTone = if (post.isOffer) AvatarTone.Lime else AvatarTone.Violet
-                                OmwAvatar(initials = post.initials, size = 44.dp, tone = avatarTone)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = post.title, style = type.bodyStrong)
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(text = post.subtitle, style = type.label, color = colors.textMuted)
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                if (post.isOffer) OfferPill() else RequestPill()
-                            }
-                        }
+                        )
                     }
                 }
             } else {

@@ -1,5 +1,6 @@
 package org.onmyway.project.feature.post_detail.presentation.preview
 
+import org.onmyway.project.domain.model.SeatRequestStatus
 import org.onmyway.project.feature.post_detail.presentation.PostDetailUi
 import org.onmyway.project.feature.post_detail.presentation.PostDetailUiState
 
@@ -28,7 +29,7 @@ object PostDetailPreviewData {
         ),
     )
 
-    val requestSent = offer.copy(requestSent = true)
+    val requestSent = offer.copy(requestStatus = SeatRequestStatus.PENDING)
 
     val loading = PostDetailUiState(isLoading = true)
 

@@ -463,107 +463,36 @@ fun CreatePostScreen(
 
         // Area Picker Bottom Sheet
         if (state.areaPicker != null) {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             val isPickupTarget = state.areaPicker == AreaPickerTarget.Pickup
             val titleText = if (isPickupTarget) "Choose pickup area" else "Choose drop-off area"
             val otherSelectedId = if (isPickupTarget) state.dropOff?.id else state.pickup?.id
             val currentSelectedId = if (isPickupTarget) state.pickup?.id else state.dropOff?.id
 
-            ModalBottomSheet(
-                onDismissRequest = { onIntent(CreatePostUiIntent.AreaPickerClosed) },
-                sheetState = sheetState,
-                containerColor = colors.surface,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    Text(text = titleText, style = type.titleS, color = colors.text)
-                    Spacer(modifier = Modifier.height(12.dp))
+            val options = state.areas.map { area ->
+                val isOther = area.id == otherSelectedId
+                val isCurrent = area.id == currentSelectedId
+                val disabledMsg = if (isOther) {
+                    if (isPickupTarget) "Already your drop-off" else "Already your pickup"
+                } else null
 
-                    OutlinedTextField(
-                        value = state.areaQuery,
-                        onValueChange = { onIntent(CreatePostUiIntent.AreaQueryChanged(it)) },
-                        placeholder = { Text("Search areas", color = colors.textMuted) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = OmwShapes.cardS,
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = colors.line,
-                            focusedBorderColor = colors.ink,
-                        ),
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (state.areas.isEmpty()) {
-                        Text(
-                            text = "Couldn't load areas. Check your connection.",
-                            style = type.body,
-                            color = colors.textMuted,
-                            modifier = Modifier.padding(vertical = 24.dp),
-                        )
-                    } else {
-                        val grouped = state.areas.groupBy { it.city }
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(360.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            grouped.forEach { (city, cityAreas) ->
-                                item {
-                                    Text(
-                                        text = city,
-                                        style = type.labelStrong,
-                                        color = colors.textMuted,
-                                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                                    )
-                                }
-                                items(cityAreas, key = { it.id }) { area ->
-                                    val isOther = area.id == otherSelectedId
-                                    val isCurrent = area.id == currentSelectedId
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(52.dp)
-                                            .clip(OmwShapes.cardS)
-                                            .background(if (isCurrent) colors.line else colors.surface)
-                                            .clickable(enabled = !isOther) {
-                                                onIntent(CreatePostUiIntent.AreaPicked(area.id))
-                                            }
-                                            .padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Column {
-                                            Text(
-                                                text = area.name,
-                                                style = type.bodyStrong,
-                                                color = if (isOther) colors.textMuted else colors.text,
-                                            )
-                                            if (isOther) {
-                                                val disabledMsg = if (isPickupTarget) "Already your drop-off" else "Already your pickup"
-                                                Text(text = disabledMsg, style = type.label, color = colors.textMuted)
-                                            }
-                                        }
-                                        if (isCurrent) {
-                                            Icon(
-                                                imageVector = OmwIcons.Check,
-                                                contentDescription = null,
-                                                tint = colors.lime,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                org.onmyway.project.core.designsystem.components.PickerOption(
+                    id = area.id,
+                    title = area.name,
+                    subtitle = area.city,
+                    isDisabled = isOther,
+                    disabledReason = disabledMsg,
+                    isSelected = isCurrent,
+                )
             }
+
+            org.onmyway.project.core.designsystem.components.AreaPickerSheet(
+                title = titleText,
+                query = state.areaQuery,
+                options = options,
+                onQueryChange = { onIntent(CreatePostUiIntent.AreaQueryChanged(it)) },
+                onPick = { onIntent(CreatePostUiIntent.AreaPicked(it)) },
+                onDismiss = { onIntent(CreatePostUiIntent.AreaPickerClosed) },
+            )
         }
 
         // Time Picker Dialog

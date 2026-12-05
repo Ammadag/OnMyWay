@@ -33,4 +33,7 @@ sealed interface Route {
 
     @Serializable
     data class ChatThread(val roomId: String) : Route
+
+    @Serializable
+    data object FindRide : Route
 }
