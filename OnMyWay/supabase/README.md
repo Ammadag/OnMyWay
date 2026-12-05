@@ -25,6 +25,7 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 08 | `…_08_functions.sql` | all server functions (posts, seats, chat, feed, push) and execute grants |
 | 09 | `…_09_storage_realtime.sql` | `avatars` + `verification-docs` buckets, realtime tables |
 | 10 | `…_10_areas.sql` | `areas` catalogue for pickup / drop-off (read-only for members) |
+| 11 | `…_11_app_lists.sql` | `my_seat_requests`, `my_bookings`, `my_chat_rooms`, `open_request_chat`, `send_chat_message`, `mark_chat_read` |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -74,7 +75,7 @@ Functions raise PostgREST errors: HTTP status from the code, stable snake_case *
 | `commute_posts`, `ride_offer_details`, `ride_request_details` | **own posts only** | none — use functions |
 | `seat_requests`, `bookings` | where you are requester/passenger or car owner | none — use functions |
 | `chat_rooms`, `chat_room_members` | rooms you are in | `chat_room_members.last_read_at` on your own row (mark read) |
-| `chat_messages` | rooms you are in | insert `{id, room_id, body}`; use **upsert with ignore-duplicates on `id`** so outbox retries are safe |
+| `chat_messages` | rooms you are in | send with the `send_chat_message` function (repeat-safe) |
 | `blocks` | own | insert / delete own |
 | `reports` | own | insert |
 | `ratings` | where you are rater or ratee | insert for a booking you shared (confirmed/completed) |
@@ -93,6 +94,12 @@ Functions raise PostgREST errors: HTTP status from the code, stable snake_case *
 | `cancel_seat_request` | `p_request_id uuid` | seat request row | requester; restores seats if it was approved |
 | `cancel_booking` | `p_booking_id uuid` | booking row | passenger or car owner; restores seats |
 | `open_chat_room` | `p_post_id uuid` | room `uuid` | reuses the existing room with the post owner |
+| `my_seat_requests` | — | rows: request + `is_incoming`, other member (`other_user_id`, `other_display_name` short, `other_avatar_url`, `other_verified`), post (`post_type`, `pickup_title`, `dropoff_title`, `departure_from`, `departure_to`, `commute_days`), `booking_id?`, `room_id?` | open requests always, closed ones from the last 14 days (migration 11) |
+| `my_bookings` | — | rows: booking + `is_host`, other member, post times/titles, `time_zone_id`, `vehicle_make_model?`, `vehicle_color?`, `room_id?` | confirmed always, others from the last 14 days (migration 11) |
+| `my_chat_rooms` | — | rows: `room_id, post_id?, other_user_id, other_display_name, other_avatar_url, other_verified, pickup_title?, dropoff_title?, last_message_body?, last_message_sender_id?, last_message_at?, my_last_read_at?, unread_count, created_at` | newest first (migration 11) |
+| `open_request_chat` | `p_request_id uuid` | room `uuid` | car owner or requester; e.g. ask before approving (migration 11) |
+| `send_chat_message` | `p_id uuid`, `p_room_id uuid`, `p_body text` | message `{id, room_id, sender_id, body, created_at}` | repeat-safe: same `p_id` = one message; use this instead of inserting into `chat_messages` (migration 11) |
+| `mark_chat_read` | `p_room_id uuid`, `p_read_at timestamptz?` | new `last_read_at` | only moves forward; repeat-safe (migration 11) |
 | `register_push_token` | `p_token text`, `p_platform 'android'\|'ios'` | — | moves the token if another account used it |
 
 `feed_post` columns: `post_id, owner_id, owner_display_name, owner_avatar_url, owner_verified, owner_rating, owner_completed_commutes, post_type, status, approx_pickup_title, approx_pickup_lat, approx_pickup_lng, approx_dropoff_title, approx_dropoff_lat, approx_dropoff_lng, departure_from, departure_to, commute_days, time_zone_id, note, available_seats, total_seats, fuel_share_suggestion_pkr, ac_available, smoking_allowed, return_departure, seats_needed, budget_min_pkr, budget_max_pkr, latest_arrival, can_walk_to_pickup, pickup_distance_m, server_updated_at` — these map 1:1 to the app's `FeedPostEntity`.

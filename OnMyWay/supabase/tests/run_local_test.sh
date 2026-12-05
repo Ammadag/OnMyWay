@@ -14,4 +14,5 @@ for f in ../migrations/*.sql; do
   echo "applied $(basename "$f")"
 done
 psql -q -d "$DB" -f scenario.sql
+for s in scenario_[0-9]*.sql; do psql -q -d "$DB" -f "$s"; done
 psql -q -c "drop database $DB"
