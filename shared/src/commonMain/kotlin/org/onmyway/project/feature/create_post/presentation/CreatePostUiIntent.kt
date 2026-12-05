@@ -9,6 +9,7 @@ sealed interface CreatePostUiIntent {
     data object AreaPickerClosed : CreatePostUiIntent
     data class AreaQueryChanged(val query: String) : CreatePostUiIntent
     data class AreaPicked(val areaId: String) : CreatePostUiIntent
+    data object UseMyLocationClicked : CreatePostUiIntent
     data class TimeChipClicked(val target: TimeTarget) : CreatePostUiIntent
     data object TimePickerClosed : CreatePostUiIntent
     data class TimePicked(val time: LocalTime) : CreatePostUiIntent

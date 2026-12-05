@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import org.onmyway.project.core.common.AppError
+import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.presentation.MviViewModel
 import org.onmyway.project.core.presentation.toPostRowUi
 import org.onmyway.project.core.presentation.toUserMessage
@@ -18,12 +20,14 @@ import org.onmyway.project.domain.model.FeedFilter
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.MatchingRepository
+import org.onmyway.project.domain.service.LocationProvider
 
 @OptIn(FlowPreview::class)
 class FindRideViewModel(
     private val areaRepository: AreaRepository,
     private val matchingRepository: MatchingRepository,
     private val commutePostRepository: CommutePostRepository,
+    private val locationProvider: LocationProvider,
 ) : MviViewModel<FindRideUiState, FindRideUiIntent, FindRideUiEffect>(
     initialState = FindRideUiState()
 ) {
@@ -101,7 +105,7 @@ class FindRideViewModel(
 
             launch {
                 val refreshResult = matchingRepository.refreshFeed(filter, force = false)
-                if (refreshResult is org.onmyway.project.core.common.AppResult.Error) {
+                if (refreshResult is AppResult.Error) {
                     val userMsg = refreshResult.error.toUserMessage()
                     setState { copy(message = userMsg, showingSaved = results.isNotEmpty()) }
                 }
@@ -141,6 +145,33 @@ class FindRideViewModel(
                         FindTarget.From -> setState { copy(from = area, picker = null, query = "") }
                         FindTarget.To -> setState { copy(to = area, picker = null, query = "") }
                         null -> {}
+                    }
+                }
+            }
+            FindRideUiIntent.UseMyLocationClicked -> {
+                viewModelScope.launch {
+                    when (val locRes = locationProvider.currentLocation()) {
+                        is AppResult.Success -> {
+                            val nearest = areaRepository.nearestArea(locRes.data, maxMeters = 3000)
+                            if (nearest != null) {
+                                val areaUi = FindAreaUi(nearest.id, nearest.name, nearest.city, nearest.point)
+                                when (currentState.picker) {
+                                    FindTarget.From -> setState { copy(from = areaUi, picker = null, query = "") }
+                                    FindTarget.To -> setState { copy(to = areaUi, picker = null, query = "") }
+                                    null -> {}
+                                }
+                            } else {
+                                setState { copy(message = "No listed area near you. Please pick from the list.") }
+                            }
+                        }
+                        is AppResult.Error -> {
+                            val msg = if (locRes.error is AppError.AccessDenied) {
+                                "Location is off. Pick your area from the list."
+                            } else {
+                                "Couldn't get location. Pick your area from the list."
+                            }
+                            setState { copy(message = msg) }
+                        }
                     }
                 }
             }

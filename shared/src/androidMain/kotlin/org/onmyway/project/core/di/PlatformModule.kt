@@ -6,8 +6,10 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
 import org.onmyway.project.core.datastore.createDataStore
+import org.onmyway.project.core.location.AndroidLocationProvider
 import org.onmyway.project.core.network.AndroidNetworkMonitor
 import org.onmyway.project.core.network.NetworkMonitor
+import org.onmyway.project.domain.service.LocationProvider
 
 actual val platformModule = module {
     single<DataStore<Preferences>> {
@@ -16,4 +18,5 @@ actual val platformModule = module {
         }
     }
     single<NetworkMonitor> { AndroidNetworkMonitor(androidContext()) }
+    single<LocationProvider> { AndroidLocationProvider(androidContext()) }
 }

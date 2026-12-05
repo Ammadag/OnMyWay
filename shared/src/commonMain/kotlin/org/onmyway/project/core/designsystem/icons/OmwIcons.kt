@@ -450,4 +450,28 @@ object OmwIcons {
             }
         }
     }
+
+    val Location: ImageVector by lazy {
+        vector("Location") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 21f)
+                curveTo(12f, 21f, 19f, 15f, 19f, 10f)
+                curveTo(19f, 6.13f, 15.87f, 3f, 12f, 3f)
+                curveTo(8.13f, 3f, 5f, 6.13f, 5f, 10f)
+                curveTo(5f, 15f, 12f, 21f, 12f, 21f)
+                close()
+                moveTo(12f, 12f)
+                curveTo(13.1f, 12f, 14f, 11.1f, 14f, 10f)
+                curveTo(14f, 8.9f, 13.1f, 8f, 12f, 8f)
+                curveTo(10.9f, 8f, 10f, 8.9f, 10f, 10f)
+                curveTo(10f, 11.1f, 10.9f, 12f, 12f, 12f)
+                close()
+            }
+        }
+    }
 }

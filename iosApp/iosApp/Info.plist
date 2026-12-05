@@ -10,6 +10,8 @@
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>GOOGLE_WEB_CLIENT_ID</key>
 	<string>$(GOOGLE_WEB_CLIENT_ID)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>OnMyWay uses your approximate location once to pick the nearest pickup area. It is not stored or shared.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

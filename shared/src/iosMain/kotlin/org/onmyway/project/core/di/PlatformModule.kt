@@ -6,8 +6,10 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import org.koin.dsl.module
 import org.onmyway.project.core.datastore.DATASTORE_FILE_NAME
 import org.onmyway.project.core.datastore.createDataStore
+import org.onmyway.project.core.location.IosLocationProvider
 import org.onmyway.project.core.network.IosNetworkMonitor
 import org.onmyway.project.core.network.NetworkMonitor
+import org.onmyway.project.domain.service.LocationProvider
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
@@ -27,4 +29,5 @@ actual val platformModule = module {
         }
     }
     single<NetworkMonitor> { IosNetworkMonitor() }
+    single<LocationProvider> { IosLocationProvider() }
 }

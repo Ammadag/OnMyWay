@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
+import org.onmyway.project.core.common.AppError
 import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.presentation.MviViewModel
 import org.onmyway.project.domain.model.Area
@@ -18,10 +19,12 @@ import org.onmyway.project.domain.model.Place
 import org.onmyway.project.domain.model.PostVisibility
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.service.LocationProvider
 
 class CreatePostViewModel(
     private val areaRepository: AreaRepository,
     private val commutePostRepository: CommutePostRepository,
+    private val locationProvider: LocationProvider,
     val editPostId: String? = null,
 ) : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(
     CreatePostUiState(isEditing = editPostId != null)
@@ -139,6 +142,32 @@ class CreatePostViewModel(
                             )
                         }
                         null -> {}
+                    }
+                }
+            }
+            CreatePostUiIntent.UseMyLocationClicked -> {
+                viewModelScope.launch {
+                    when (val locRes = locationProvider.currentLocation()) {
+                        is AppResult.Success -> {
+                            val nearest = areaRepository.nearestArea(locRes.data, maxMeters = 3000)
+                            if (nearest != null) {
+                                when (currentState.areaPicker) {
+                                    AreaPickerTarget.Pickup -> setState { copy(pickup = nearest, areaPicker = null, errors = errors - "pickup" - "sameArea") }
+                                    AreaPickerTarget.DropOff -> setState { copy(dropOff = nearest, areaPicker = null, errors = errors - "dropOff" - "sameArea") }
+                                    null -> {}
+                                }
+                            } else {
+                                setState { copy(errorMessage = "No listed area near you. Please pick from the list.") }
+                            }
+                        }
+                        is AppResult.Error -> {
+                            val msg = if (locRes.error is AppError.AccessDenied) {
+                                "Location is off. Pick your area from the list."
+                            } else {
+                                "Couldn't get location. Pick your area from the list."
+                            }
+                            setState { copy(errorMessage = msg) }
+                        }
                     }
                 }
             }

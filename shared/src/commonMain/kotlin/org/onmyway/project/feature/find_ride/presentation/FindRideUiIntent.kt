@@ -9,6 +9,7 @@ sealed interface FindRideUiIntent {
     data object PickerClosed : FindRideUiIntent
     data class QueryChanged(val text: String) : FindRideUiIntent
     data class AreaPicked(val id: String) : FindRideUiIntent
+    data object UseMyLocationClicked : FindRideUiIntent
     data class DayToggled(val day: DayOfWeek) : FindRideUiIntent
     data object SwapClicked : FindRideUiIntent
     data class ResultClicked(val postId: String) : FindRideUiIntent

@@ -25,6 +25,7 @@ import org.onmyway.project.domain.model.CommutePostDraft
 import org.onmyway.project.domain.model.CommutePostStatus
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.service.LocationProvider
 import org.onmyway.project.feature.create_post.presentation.AreaPickerTarget
 import org.onmyway.project.feature.create_post.presentation.CreatePostUiIntent
 import org.onmyway.project.feature.create_post.presentation.CreatePostViewModel
@@ -53,6 +54,10 @@ private class FakeCommutePostRepository : CommutePostRepository {
     override suspend fun refreshMyPosts(): AppResult<Unit> = AppResult.Success(Unit)
 }
 
+private class FakeLocationProvider : LocationProvider {
+    override suspend fun currentLocation(): AppResult<GeoPoint> = AppResult.Success(GeoPoint(33.5, 73.1))
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreatePostViewModelTest {
 
@@ -74,7 +79,8 @@ class CreatePostViewModelTest {
     fun publishValidationDetectsMissingFields() = runTest(testDispatcher) {
         val areaRepo = FakeAreaRepository(listOf(area1, area2))
         val postRepo = FakeCommutePostRepository()
-        val vm = CreatePostViewModel(areaRepo, postRepo)
+        val locProvider = FakeLocationProvider()
+        val vm = CreatePostViewModel(areaRepo, postRepo, locProvider)
         testScheduler.advanceUntilIdle()
 
         vm.onIntent(CreatePostUiIntent.PublishClicked)
@@ -89,7 +95,8 @@ class CreatePostViewModelTest {
     fun samePickupAndDropOffError() = runTest(testDispatcher) {
         val areaRepo = FakeAreaRepository(listOf(area1, area2))
         val postRepo = FakeCommutePostRepository()
-        val vm = CreatePostViewModel(areaRepo, postRepo)
+        val locProvider = FakeLocationProvider()
+        val vm = CreatePostViewModel(areaRepo, postRepo, locProvider)
         testScheduler.advanceUntilIdle()
 
         vm.onIntent(CreatePostUiIntent.AreaPickerOpened(AreaPickerTarget.Pickup))
@@ -109,7 +116,8 @@ class CreatePostViewModelTest {
     fun validFormCreatesPost() = runTest(testDispatcher) {
         val areaRepo = FakeAreaRepository(listOf(area1, area2))
         val postRepo = FakeCommutePostRepository()
-        val vm = CreatePostViewModel(areaRepo, postRepo)
+        val locProvider = FakeLocationProvider()
+        val vm = CreatePostViewModel(areaRepo, postRepo, locProvider)
         testScheduler.advanceUntilIdle()
 
         vm.onIntent(CreatePostUiIntent.KindSelected(PostKind.Offer))

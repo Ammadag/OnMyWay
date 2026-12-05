@@ -28,6 +28,7 @@ kermit = "2.1.0"
 navigation = "2.9.0-beta03"
 sqlite = "2.5.0-alpha13"
 konsist = "0.17.0"
+play-services-location = "21.3.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -85,6 +86,7 @@ kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

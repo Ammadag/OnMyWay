@@ -8,17 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,8 +41,6 @@ import org.onmyway.project.core.designsystem.components.DarkHeader
 import org.onmyway.project.core.designsystem.components.DayToggleRow
 import org.onmyway.project.core.designsystem.components.DayToggleUi
 import org.onmyway.project.core.designsystem.components.IconCircleButton
-import org.onmyway.project.core.designsystem.components.OmwButton
-import org.onmyway.project.core.designsystem.components.OmwButtonStyle
 import org.onmyway.project.core.designsystem.components.OmwCard
 import org.onmyway.project.core.designsystem.components.PickerOption
 import org.onmyway.project.core.designsystem.components.PostRowCard
@@ -52,9 +49,11 @@ import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.core.location.rememberLocationPermissionRequest
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.MatchingRepository
+import org.onmyway.project.domain.service.LocationProvider
 
 @Composable
 fun FindRideRoute(
@@ -63,8 +62,9 @@ fun FindRideRoute(
     areaRepository: AreaRepository = koinInject(),
     matchingRepository: MatchingRepository = koinInject(),
     commutePostRepository: CommutePostRepository = koinInject(),
+    locationProvider: LocationProvider = koinInject(),
     viewModel: FindRideViewModel = viewModel {
-        FindRideViewModel(areaRepository, matchingRepository, commutePostRepository)
+        FindRideViewModel(areaRepository, matchingRepository, commutePostRepository, locationProvider)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -314,6 +314,28 @@ fun FindRideScreen(
                     )
                 }
 
+                val requestLocation = rememberLocationPermissionRequest { granted ->
+                    if (granted) onIntent(FindRideUiIntent.UseMyLocationClicked)
+                }
+
+                val topAction: (@Composable () -> Unit)? = if (state.picker == FindTarget.From) {
+                    {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(OmwShapes.cardS)
+                                .background(colors.line)
+                                .clickable { requestLocation() }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(imageVector = OmwIcons.Location, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.ink)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(text = "Use my location", style = type.bodyStrong, color = colors.ink)
+                        }
+                    }
+                } else null
+
                 AreaPickerSheet(
                     title = titleText,
                     query = state.query,
@@ -321,6 +343,7 @@ fun FindRideScreen(
                     onQueryChange = { onIntent(FindRideUiIntent.QueryChanged(it)) },
                     onPick = { onIntent(FindRideUiIntent.AreaPicked(it)) },
                     onDismiss = { onIntent(FindRideUiIntent.PickerClosed) },
+                    topAction = topAction,
                 )
             }
         }
