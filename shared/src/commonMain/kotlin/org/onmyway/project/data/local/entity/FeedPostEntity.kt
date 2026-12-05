@@ -38,4 +38,10 @@ data class FeedPostEntity(
     val budgetMaxPkr: Long?,
     val pickupDistanceMeters: Int?,
     val serverUpdatedAt: Instant,
+    val note: String? = null,
+    val totalSeats: Int? = null,
+    val latestArrival: LocalTime? = null,
+    val canWalkToPickup: Boolean? = null,
+    val ownerRating: Double? = null,
+    val ownerCompletedCommutes: Int? = null,
 )

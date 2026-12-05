@@ -33,6 +33,7 @@ import org.onmyway.project.feature.create_post.presentation.PostKind
 private class FakeAreaRepository(val areaList: List<Area>) : AreaRepository {
     override fun observeAreas(): Flow<List<Area>> = flowOf(areaList)
     override suspend fun refreshAreas(): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun nearestArea(point: GeoPoint, maxMeters: Int): Area? = areaList.firstOrNull()
 }
 
 private class FakeCommutePostRepository : CommutePostRepository {

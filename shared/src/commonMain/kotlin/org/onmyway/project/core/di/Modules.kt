@@ -34,7 +34,10 @@ val repositoryModule = module {
     single { get<AppDatabase>().profileDao() }
     single { get<AppDatabase>().syncOutboxDao() }
     single { get<AppDatabase>().areaDao() }
-    single { LocalDataCleaner(get(), get(), get(), get()) }
+    single { get<AppDatabase>().seatRequestDao() }
+    single { get<AppDatabase>().bookingDao() }
+    single { get<AppDatabase>().chatDao() }
+    single { LocalDataCleaner(get(), get(), get(), get(), get(), get(), get()) }
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
     single<ProfileRemoteDataSource> { SupabaseProfileRemoteDataSource(get()) }
     single<ProfileRepository> { ProfileRepositoryImpl(get(), get(), Clock.System) }

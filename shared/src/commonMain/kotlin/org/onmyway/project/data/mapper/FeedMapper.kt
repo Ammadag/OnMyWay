@@ -13,7 +13,7 @@ fun FeedPostEntity.toDomain(): FeedPost {
     val details: CommutePostDetails = when (postType) {
         CommutePostType.RIDE_OFFER -> CommutePostDetails.Offer(
             vehicleId = null,
-            totalSeats = availableSeats ?: 0,
+            totalSeats = totalSeats ?: availableSeats ?: 0,
             availableSeats = availableSeats ?: 0,
             fuelShareSuggestionPkr = fuelShareSuggestionPkr,
             pickupRadiusMeters = 0,
@@ -25,8 +25,8 @@ fun FeedPostEntity.toDomain(): FeedPost {
             seatsNeeded = seatsNeeded ?: 1,
             budgetMinPkr = budgetMinPkr,
             budgetMaxPkr = budgetMaxPkr,
-            latestArrival = null,
-            canWalkToPickup = false,
+            latestArrival = latestArrival,
+            canWalkToPickup = canWalkToPickup ?: false,
         )
     }
 
@@ -50,5 +50,8 @@ fun FeedPostEntity.toDomain(): FeedPost {
         status = status,
         details = details,
         pickupDistanceMeters = pickupDistanceMeters,
+        note = note,
+        ownerRating = ownerRating,
+        ownerCompletedCommutes = ownerCompletedCommutes ?: 0,
     )
 }

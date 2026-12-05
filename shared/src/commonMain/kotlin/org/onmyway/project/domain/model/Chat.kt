@@ -4,10 +4,14 @@ import kotlin.time.Instant
 
 data class ChatRoom(
     val id: String,
+    val postId: String?,
     val otherUser: OwnerSummary,
+    val routeTitle: String?,          // "Jinnah Garden → Blue Area" or null
     val lastMessagePreview: String?,
+    val lastMessageFromMe: Boolean,
     val lastMessageAt: Instant?,
     val unreadCount: Int,
+    val createdAt: Instant,
 )
 
 data class ChatMessage(

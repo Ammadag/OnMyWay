@@ -11,4 +11,7 @@ data class FeedPost(
     val status: CommutePostStatus,
     val details: CommutePostDetails,
     val pickupDistanceMeters: Int?,
+    val note: String?,
+    val ownerRating: Double?,
+    val ownerCompletedCommutes: Int,
 )

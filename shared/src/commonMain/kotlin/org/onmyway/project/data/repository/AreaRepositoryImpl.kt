@@ -2,9 +2,12 @@ package org.onmyway.project.data.repository
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import org.onmyway.project.core.common.AppResult
+import org.onmyway.project.core.common.GeoPoint
+import org.onmyway.project.core.common.distanceMeters
 import org.onmyway.project.core.network.toAppError
 import org.onmyway.project.data.local.dao.AreaDao
 import org.onmyway.project.data.mapper.toDomain
@@ -33,5 +36,14 @@ class AreaRepositoryImpl(
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
         AppResult.Error(e.toAppError())
+    }
+
+    override suspend fun nearestArea(point: GeoPoint, maxMeters: Int): Area? {
+        val areas = observeAreas().first()
+        val closest = areas.map { area ->
+            area to distanceMeters(point, area.point)
+        }.minByOrNull { it.second } ?: return null
+
+        return if (closest.second <= maxMeters) closest.first else null
     }
 }

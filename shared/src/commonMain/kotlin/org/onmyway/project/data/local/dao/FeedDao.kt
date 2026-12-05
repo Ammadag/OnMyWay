@@ -17,6 +17,9 @@ interface FeedDao {
     @Query("SELECT * FROM feed_queries WHERE queryKey = :key")
     fun observeQuery(key: String): Flow<FeedQueryEntity?>
 
+    @Query("SELECT * FROM feed_posts WHERE postId = :postId ORDER BY rowid DESC LIMIT 1")
+    suspend fun findAnyByPostId(postId: String): FeedPostEntity?
+
     @Query("DELETE FROM feed_posts WHERE queryKey = :key")
     suspend fun deletePosts(key: String)
 
