@@ -16,7 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,12 +87,19 @@ fun TodayRoute(
         }
     }
 
+    // New posts by other members are not pushed live, so check again whenever Today becomes visible.
+    LifecycleResumeEffect(Unit) {
+        viewModel.onIntent(TodayUiIntent.Refresh(force = false))
+        onPauseOrDispose { }
+    }
+
     TodayScreen(
         state = state,
         onIntent = viewModel::onIntent,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     state: TodayUiState,
@@ -99,10 +109,16 @@ fun TodayScreen(
     val colors = OmwTheme.colors
     val type = OmwTheme.type
 
-    Column(
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { onIntent(TodayUiIntent.Refresh(force = true)) },
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.background),
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = Spacing.bottomBarClearance),
     ) {
@@ -301,5 +317,6 @@ fun TodayScreen(
                 }
             }
         }
+    }
     }
 }

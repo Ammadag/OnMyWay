@@ -95,7 +95,7 @@ fun formatChatTime(at: Instant, now: Instant, tz: TimeZone = TimeZone.currentSys
         daysDiff in 2..6 -> atLocal.dayOfWeek.shortName()
         else -> {
             val monthStr = atLocal.month.name.lowercase().take(3).replaceFirstChar { it.uppercase() }
-            "${atLocal.dayOfMonth} $monthStr"
+            "${atLocal.day} $monthStr"
         }
     }
 }

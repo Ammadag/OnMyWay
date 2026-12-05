@@ -14,5 +14,7 @@ sealed interface FindRideUiIntent {
     data object SwapClicked : FindRideUiIntent
     data class ResultClicked(val postId: String) : FindRideUiIntent
     data object RetryClicked : FindRideUiIntent
+    /** Screen became visible again: re-fetch if the saved results are older than a minute. */
+    data object ScreenResumed : FindRideUiIntent
     data object MessageShown : FindRideUiIntent
 }

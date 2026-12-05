@@ -87,7 +87,8 @@ class FindRideViewModel(
         kind: FindKind,
         from: FindAreaUi,
         to: FindAreaUi?,
-        days: Set<kotlinx.datetime.DayOfWeek>
+        days: Set<kotlinx.datetime.DayOfWeek>,
+        force: Boolean = false,
     ) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
@@ -104,7 +105,7 @@ class FindRideViewModel(
             )
 
             launch {
-                val refreshResult = matchingRepository.refreshFeed(filter, force = false)
+                val refreshResult = matchingRepository.refreshFeed(filter, force = force)
                 if (refreshResult is AppResult.Error) {
                     val userMsg = refreshResult.error.toUserMessage()
                     setState { copy(message = userMsg, showingSaved = results.isNotEmpty()) }
@@ -191,6 +192,12 @@ class FindRideViewModel(
             FindRideUiIntent.RetryClicked -> {
                 val from = currentState.from
                 if (from != null) {
+                    runSearch(currentState.kind, from, currentState.to, currentState.days, force = true)
+                }
+            }
+            FindRideUiIntent.ScreenResumed -> {
+                val from = currentState.from
+                if (from != null && currentState.searched) {
                     runSearch(currentState.kind, from, currentState.to, currentState.days)
                 }
             }

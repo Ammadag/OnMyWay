@@ -85,7 +85,7 @@ val repositoryModule = module {
     single { OutboxProcessor(get(), listOf(get<CommutePostExecutor>(), get<ChatExecutor>()), get(), get(), Clock.System) }
     single { SyncCoordinator(get(), get(), get(), get()) }
     single { RealtimeCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
-    single { BackgroundSyncRunner(get(), get(), get(), get(), get()) }
+    single { BackgroundSyncRunner(get(), get(), get(), get(), get(), get()) }
     single<SyncScheduler> { SyncSchedulerImpl(get(), get()) }
     single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), Clock.System) }
 

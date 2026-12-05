@@ -8,6 +8,7 @@ data class TodayUiState(
     val dateLabel: String = "",
     val greetingName: String = "",
     val hasUnreadNotifications: Boolean = false,
+    val isRefreshing: Boolean = false,
     val todayRide: TodayRideUi? = null,
     val week: List<WeekDayUi> = emptyList(),
     val nearby: List<PostRowUi> = emptyList(),

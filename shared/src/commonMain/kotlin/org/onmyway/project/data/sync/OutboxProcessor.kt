@@ -3,6 +3,8 @@ package org.onmyway.project.data.sync
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.onmyway.project.core.network.NetworkMonitor
 import org.onmyway.project.data.local.dao.SyncOutboxDao
 import org.onmyway.project.data.local.entity.SyncOutboxEntity
@@ -27,9 +29,14 @@ class OutboxProcessor(
     private val networkMonitor: NetworkMonitor,
     private val clock: Clock,
 ) {
-    suspend fun recoverAfterRestart() = dao.resetInFlight()
+    /** One run at a time per process: the foreground coordinator and the background worker share this processor. */
+    private val runLock = Mutex()
 
-    suspend fun processDue(batchSize: Int = 20): Int {
+    suspend fun recoverAfterRestart() = runLock.withLock { dao.resetInFlight() }
+
+    suspend fun processDue(batchSize: Int = 20): Int = runLock.withLock { processDueLocked(batchSize) }
+
+    private suspend fun processDueLocked(batchSize: Int): Int {
         if (!networkMonitor.isOnline.first()) return 0
 
         val now = clock.now()

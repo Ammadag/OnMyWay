@@ -73,7 +73,7 @@ class MatchingRepositoryImpl(
                 queryKey = key,
                 filterJson = key,
                 fetchedAt = now,
-                staleAfterSeconds = 300,
+                staleAfterSeconds = FEED_STALE_AFTER_SECONDS,
             )
         )
         feedDao.deleteQueriesOlderThan(now - 7.days)
@@ -104,3 +104,6 @@ class MatchingRepositoryImpl(
         }
     }
 }
+
+/** Other members' posts can't be pushed by Realtime (owner-only rows), so the feed is re-fetched when older than this. */
+private const val FEED_STALE_AFTER_SECONDS = 60L

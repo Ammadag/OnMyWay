@@ -3,6 +3,7 @@ package org.onmyway.project.feature.home.presentation
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -15,6 +16,7 @@ import org.onmyway.project.core.presentation.initialsOf
 import org.onmyway.project.core.presentation.toPostRowUi
 import org.onmyway.project.domain.model.Booking
 import org.onmyway.project.domain.model.CommutePostStatus
+import org.onmyway.project.domain.model.FeedFilter
 import org.onmyway.project.domain.model.SessionState
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
@@ -36,6 +38,7 @@ class TodayViewModel(
     )
 ) {
     private var myDisplayName: String = ""
+    private var currentFeedFilter: FeedFilter? = null
 
     init {
         viewModelScope.launch {
@@ -62,9 +65,11 @@ class TodayViewModel(
                     .maxByOrNull { it.updatedAt }
 
                 if (activePost == null) {
+                    currentFeedFilter = null
                     setState { copy(nearby = emptyList()) }
                 } else {
                     val filter = myRouteFilter(activePost)
+                    currentFeedFilter = filter
                     viewModelScope.launch { matchingRepository.refreshFeed(filter) }
                     matchingRepository.observeFeed(filter).collect { snapshot ->
                         val rowUis = snapshot.posts.take(5).map { it.toPostRowUi() }
@@ -150,8 +155,23 @@ class TodayViewModel(
         }
     }
 
+    /** Re-fetches the route feed, bookings and own posts. Non-forced calls skip a feed that is still fresh. */
+    private fun refresh(force: Boolean) {
+        if (currentState.isRefreshing) return
+        viewModelScope.launch {
+            if (force) setState { copy(isRefreshing = true) }
+            coroutineScope {
+                currentFeedFilter?.let { filter -> launch { matchingRepository.refreshFeed(filter, force) } }
+                launch { bookingRepository.refresh() }
+                launch { commutePostRepository.refreshMyPosts() }
+            }
+            setState { copy(isRefreshing = false) }
+        }
+    }
+
     override fun onIntent(intent: TodayUiIntent) {
         when (intent) {
+            is TodayUiIntent.Refresh -> refresh(intent.force)
             TodayUiIntent.NotificationsClicked -> {
                 // TODO(notifications)
             }
