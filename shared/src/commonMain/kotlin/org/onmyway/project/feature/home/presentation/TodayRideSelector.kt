@@ -4,19 +4,14 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import org.onmyway.project.core.designsystem.components.WeekDayStatus
+import org.onmyway.project.core.designsystem.components.WeekDayUi
 import org.onmyway.project.core.presentation.formatClock
 import org.onmyway.project.core.presentation.shortName
 import org.onmyway.project.domain.model.Booking
 import org.onmyway.project.domain.model.BookingStatus
 
 data class TodayRidePick(val postId: String, val bookings: List<Booking>)
-
-data class WeekDayUi(
-    val dayOfWeek: DayOfWeek,
-    val dayShort: String,
-    val statusText: String,
-    val isToday: Boolean,
-)
 
 fun selectTodayRide(bookings: List<Booking>, now: Instant): TodayRidePick? {
     val confirmed = bookings.filter { it.status == BookingStatus.CONFIRMED }
@@ -51,11 +46,16 @@ fun buildWeek(bookings: List<Booking>, now: Instant, tz: TimeZone = TimeZone.cur
         val earliestTime = dayBookings.minByOrNull { it.route.schedule.departureFrom.toSecondOfDay() }?.route?.schedule?.departureFrom
         val statusText = earliestTime?.formatClock() ?: "—"
 
+        val status = when {
+            day == todayOfWeek -> WeekDayStatus.Today
+            day.ordinal < todayOfWeek.ordinal -> if (dayBookings.isNotEmpty()) WeekDayStatus.Done else WeekDayStatus.None
+            else -> if (dayBookings.isNotEmpty()) WeekDayStatus.Upcoming else WeekDayStatus.None
+        }
+
         WeekDayUi(
-            dayOfWeek = day,
             dayShort = day.shortName(),
+            status = status,
             statusText = statusText,
-            isToday = day == todayOfWeek,
         )
     }
 }

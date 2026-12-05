@@ -4,30 +4,71 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DayOfWeek
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import org.onmyway.project.core.common.AppResult
+import org.onmyway.project.core.designsystem.components.AvatarTone
+import org.onmyway.project.core.designsystem.components.PillTone
 import org.onmyway.project.core.presentation.MviViewModel
+import org.onmyway.project.core.presentation.daysLabel
+import org.onmyway.project.core.presentation.formatWindow
+import org.onmyway.project.core.presentation.initialsOf
+import org.onmyway.project.core.presentation.routeTitle
+import org.onmyway.project.core.presentation.toUserMessage
+import org.onmyway.project.domain.model.Booking
+import org.onmyway.project.domain.model.BookingStatus
 import org.onmyway.project.domain.model.CommutePost
 import org.onmyway.project.domain.model.CommutePostDetails
 import org.onmyway.project.domain.model.CommutePostStatus
 import org.onmyway.project.domain.model.CommutePostType
+import org.onmyway.project.domain.model.SeatRequest
+import org.onmyway.project.domain.model.SeatRequestStatus
 import org.onmyway.project.domain.model.SyncStatus
+import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
-import org.onmyway.project.feature.create_post.presentation.formatAmPm
 
 class MyRidesViewModel(
     private val commutePostRepository: CommutePostRepository,
     private val syncRepository: SyncRepository,
+    private val seatRequestRepository: SeatRequestRepository,
+    private val bookingRepository: BookingRepository,
+    private val clock: Clock = Clock.System,
 ) : MviViewModel<MyRidesUiState, MyRidesUiIntent, MyRidesUiEffect>(MyRidesUiState()) {
+
+    private var currentMyPosts: List<CommutePost> = emptyList()
 
     init {
         viewModelScope.launch {
             commutePostRepository.observeMyPosts().distinctUntilChanged().collectLatest { posts ->
+                currentMyPosts = posts
                 updatePostsState(posts)
             }
         }
+
+        viewModelScope.launch {
+            seatRequestRepository.observeIncoming().distinctUntilChanged().collectLatest { incoming ->
+                updateIncomingRequestsState(incoming)
+            }
+        }
+
+        viewModelScope.launch {
+            seatRequestRepository.observeOutgoing().distinctUntilChanged().collectLatest { outgoing ->
+                updateOutgoingRequestsState(outgoing)
+            }
+        }
+
+        viewModelScope.launch {
+            bookingRepository.observeMyBookings().distinctUntilChanged().collectLatest { bookings ->
+                updateBookingsState(bookings)
+            }
+        }
+
         viewModelScope.launch {
             commutePostRepository.refreshMyPosts()
+            seatRequestRepository.refresh()
+            bookingRepository.refresh()
         }
     }
 
@@ -38,8 +79,8 @@ class MyRidesViewModel(
             if (offer != null) {
                 val taken = offer.totalSeats - offer.availableSeats
                 ActiveOfferUi(
-                    overline = "Active offer",
-                    title = "${post.pickup.title} → ${post.dropOff.title}",
+                    overline = "YOUR OFFER · ${post.schedule.days.daysLabel()}",
+                    title = routeTitle(post.pickup.title, post.dropOff.title),
                     totalSeats = offer.totalSeats,
                     takenSeats = taken,
                     seatsLine = "$taken riders · ${offer.availableSeats} seat(s) open",
@@ -49,8 +90,8 @@ class MyRidesViewModel(
 
         val myPostUis = posts.map { post ->
             val isOffer = post.type == CommutePostType.RIDE_OFFER
-            val title = "${post.pickup.title} → ${post.dropOff.title}"
-            val scheduleLine = "${formatDaysLine(post.schedule.days)} · ${post.schedule.departureFrom.formatAmPm()}–${post.schedule.departureTo.formatAmPm()}"
+            val title = routeTitle(post.pickup.title, post.dropOff.title)
+            val scheduleLine = "${post.schedule.days.daysLabel()} · ${formatWindow(post.schedule.departureFrom, post.schedule.departureTo)}"
             val detailLine = when (val d = post.details) {
                 is CommutePostDetails.Offer -> "${d.availableSeats} of ${d.totalSeats} seats open"
                 is CommutePostDetails.Request -> "Needs ${d.seatsNeeded} seat${if (d.seatsNeeded > 1) "s" else ""}"
@@ -81,29 +122,132 @@ class MyRidesViewModel(
         }
     }
 
+    private fun updateIncomingRequestsState(incoming: List<SeatRequest>) {
+        val pendingIncoming = incoming.filter { it.status == SeatRequestStatus.PENDING }
+        val requestUis = pendingIncoming.map { req ->
+            val matchingPost = currentMyPosts.find { it.id == req.postId }
+            val available = (matchingPost?.details as? CommutePostDetails.Offer)?.availableSeats ?: 0
+            val warningMsg = if (req.seats > available) "Only $available seat(s) left" else null
+
+            SeatRequestUi(
+                id = req.id,
+                initials = initialsOf(req.otherMember.displayName),
+                tone = if (req.otherMember.id.hashCode() % 2 == 0) AvatarTone.Lime else AvatarTone.Violet,
+                title = "${req.otherMember.displayName} · ${req.seats} seat(s)",
+                subtitle = "${routeTitle(req.route.pickupTitle, req.route.dropOffTitle)} · ${formatWindow(req.route.schedule.departureFrom, req.route.schedule.departureTo)}",
+                message = req.message,
+                warning = warningMsg,
+                canApprove = req.seats <= available,
+            )
+        }
+        setState { copy(requests = requestUis) }
+    }
+
+    private fun updateOutgoingRequestsState(outgoing: List<SeatRequest>) {
+        val now = clock.now()
+        val recentOutgoing = outgoing.filter { now - it.createdAt <= 14.days }
+        val outgoingUis = recentOutgoing.map { req ->
+            val (statusStr, tone) = when (req.status) {
+                SeatRequestStatus.PENDING -> "Waiting" to PillTone.VioletSoft
+                SeatRequestStatus.APPROVED -> "Confirmed" to PillTone.Lime
+                SeatRequestStatus.REJECTED -> "Declined" to PillTone.Neutral
+                SeatRequestStatus.CANCELLED -> "Cancelled" to PillTone.Neutral
+                SeatRequestStatus.EXPIRED -> "Expired" to PillTone.Neutral
+            }
+            val firstName = req.otherMember.displayName.trim().split(" ").firstOrNull() ?: req.otherMember.displayName
+            val canCancel = req.status == SeatRequestStatus.PENDING || req.status == SeatRequestStatus.APPROVED
+
+            OutgoingRequestUi(
+                id = req.id,
+                title = "$firstName's ride · ${req.seats} seat(s)",
+                subtitle = "${routeTitle(req.route.pickupTitle, req.route.dropOffTitle)} · ${formatWindow(req.route.schedule.departureFrom, req.route.schedule.departureTo)}",
+                statusText = statusStr,
+                statusTone = tone,
+                canCancel = canCancel,
+                roomId = req.roomId,
+            )
+        }
+        setState { copy(outgoing = outgoingUis) }
+    }
+
+    private fun updateBookingsState(bookings: List<Booking>) {
+        val confirmedBookings = bookings.filter { it.status == BookingStatus.CONFIRMED }
+        val bookingUis = confirmedBookings.map { b ->
+            val name = b.otherMember.displayName
+            val titleStr = if (b.isHost) "Driving $name" else "Riding with $name"
+            val windowStr = formatWindow(b.route.schedule.departureFrom, b.route.schedule.departureTo)
+            val subtitleStr = "${routeTitle(b.route.pickupTitle, b.route.dropOffTitle)} · ${b.route.schedule.days.daysLabel()} · $windowStr"
+
+            BookingUi(
+                id = b.id,
+                title = titleStr,
+                subtitle = subtitleStr,
+                roomId = b.roomId,
+                canCancel = true,
+            )
+        }
+        setState { copy(bookings = bookingUis) }
+    }
+
     override fun onIntent(intent: MyRidesUiIntent) {
         when (intent) {
             is MyRidesUiIntent.ApproveClicked -> {
-                // TODO(feature-seat-request): server-authoritative approve
+                viewModelScope.launch {
+                    setState { copy(busyIds = busyIds + intent.id) }
+                    when (val res = seatRequestRepository.approve(intent.id)) {
+                        is AppResult.Success -> {
+                            setState { copy(busyIds = busyIds - intent.id, message = "Seat confirmed.") }
+                        }
+                        is AppResult.Error -> {
+                            setState { copy(busyIds = busyIds - intent.id, message = res.error.toUserMessage()) }
+                        }
+                    }
+                }
             }
             is MyRidesUiIntent.DeclineClicked -> {
-                // TODO(feature-seat-request): server-authoritative decline
+                viewModelScope.launch {
+                    setState { copy(busyIds = busyIds + intent.id) }
+                    when (val res = seatRequestRepository.reject(intent.id)) {
+                        is AppResult.Success -> setState { copy(busyIds = busyIds - intent.id) }
+                        is AppResult.Error -> setState { copy(busyIds = busyIds - intent.id, message = res.error.toUserMessage()) }
+                    }
+                }
             }
-            is MyRidesUiIntent.MessageClicked -> {
-                sendEffect(MyRidesUiEffect.OpenChat(intent.id))
+            is MyRidesUiIntent.CancelOutgoingClicked -> {
+                viewModelScope.launch {
+                    setState { copy(busyIds = busyIds + intent.id) }
+                    when (val res = seatRequestRepository.cancel(intent.id)) {
+                        is AppResult.Success -> setState { copy(busyIds = busyIds - intent.id) }
+                        is AppResult.Error -> setState { copy(busyIds = busyIds - intent.id, message = res.error.toUserMessage()) }
+                    }
+                }
             }
-            MyRidesUiIntent.PostRouteClicked -> {
-                sendEffect(MyRidesUiEffect.OpenCreatePost)
+            is MyRidesUiIntent.CancelBookingClicked -> {
+                setState { copy(confirmCancelBookingId = intent.id) }
             }
+            MyRidesUiIntent.CancelBookingConfirmed -> {
+                val bId = currentState.confirmCancelBookingId
+                if (bId != null) {
+                    setState { copy(confirmCancelBookingId = null, busyIds = busyIds + bId) }
+                    viewModelScope.launch {
+                        when (val res = bookingRepository.cancel(bId)) {
+                            is AppResult.Success -> setState { copy(busyIds = busyIds - bId) }
+                            is AppResult.Error -> setState { copy(busyIds = busyIds - bId, message = res.error.toUserMessage()) }
+                        }
+                    }
+                }
+            }
+            MyRidesUiIntent.CancelBookingDismissed -> setState { copy(confirmCancelBookingId = null) }
+            is MyRidesUiIntent.MessageClicked -> sendEffect(MyRidesUiEffect.OpenChat(intent.id))
+            MyRidesUiIntent.PostRouteClicked -> sendEffect(MyRidesUiEffect.OpenCreatePost)
+            is MyRidesUiIntent.EditClicked -> sendEffect(MyRidesUiEffect.OpenEditPost(intent.id))
             is MyRidesUiIntent.PauseClicked -> {
                 viewModelScope.launch { commutePostRepository.setStatus(intent.id, CommutePostStatus.PAUSED) }
             }
             is MyRidesUiIntent.ResumeClicked -> {
                 viewModelScope.launch { commutePostRepository.setStatus(intent.id, CommutePostStatus.ACTIVE) }
             }
-            is MyRidesUiIntent.DeleteClicked -> {
-                setState { copy(confirmDeleteId = intent.id) }
-            }
+            is MyRidesUiIntent.DeleteClicked -> setState { copy(confirmDeleteId = intent.id) }
             MyRidesUiIntent.DeleteConfirmed -> {
                 val deleteId = currentState.confirmDeleteId
                 if (deleteId != null) {
@@ -111,33 +255,11 @@ class MyRidesViewModel(
                     viewModelScope.launch { commutePostRepository.deletePost(deleteId) }
                 }
             }
-            MyRidesUiIntent.DeleteDismissed -> {
-                setState { copy(confirmDeleteId = null) }
-            }
+            MyRidesUiIntent.DeleteDismissed -> setState { copy(confirmDeleteId = null) }
             is MyRidesUiIntent.RetrySync -> {
                 viewModelScope.launch { syncRepository.retryFailed(intent.id) }
             }
+            MyRidesUiIntent.MessageShown -> setState { copy(message = null) }
         }
     }
-}
-
-fun formatDaysLine(days: Set<DayOfWeek>): String {
-    if (days.isEmpty()) return ""
-    if (days.size == 7) return "Every day"
-    val weekdays = setOf(
-        DayOfWeek.MONDAY,
-        DayOfWeek.TUESDAY,
-        DayOfWeek.WEDNESDAY,
-        DayOfWeek.THURSDAY,
-        DayOfWeek.FRIDAY,
-    )
-    if (days == weekdays) return "Mon–Fri"
-    val weekend = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
-    if (days == weekend) return "Weekends"
-
-    val sorted = days.sortedBy { it.ordinal }
-    val names = sorted.map { d ->
-        d.name.lowercase().take(3).replaceFirstChar { it.uppercase() }
-    }
-    return names.joinToString(", ")
 }

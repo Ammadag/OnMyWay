@@ -1,9 +1,12 @@
 package org.onmyway.project.feature.my_rides.presentation.preview
 
 import org.onmyway.project.core.designsystem.components.AvatarTone
+import org.onmyway.project.core.designsystem.components.PillTone
 import org.onmyway.project.feature.my_rides.presentation.ActiveOfferUi
+import org.onmyway.project.feature.my_rides.presentation.BookingUi
 import org.onmyway.project.feature.my_rides.presentation.MyPostUi
 import org.onmyway.project.feature.my_rides.presentation.MyRidesUiState
+import org.onmyway.project.feature.my_rides.presentation.OutgoingRequestUi
 import org.onmyway.project.feature.my_rides.presentation.PostSyncUi
 import org.onmyway.project.feature.my_rides.presentation.SeatRequestUi
 
@@ -42,22 +45,32 @@ object MyRidesPreviewData {
                 initials = "SM",
                 tone = AvatarTone.Violet,
                 title = "Sana M. · 1 seat",
-                subtitle = "CNIC verified · Mon–Thu · 12 min ago",
+                subtitle = "Jinnah Garden → Blue Area · 8:00–8:15 AM",
                 message = "I work near Jinnah Avenue and can walk to the main gate by 8:00.",
                 warning = null,
                 canApprove = true,
             ),
-            SeatRequestUi(
-                id = "req-2",
-                initials = "AK",
-                tone = AvatarTone.Coral,
-                title = "Ali K. · 2 seats",
-                subtitle = "Not verified yet · Mon–Fri · 1 h ago",
-                message = null,
-                warning = "Asks for 2 seats, you have 1 open",
-                canApprove = false,
-            ),
         ),
+        outgoing = listOf(
+            OutgoingRequestUi(
+                id = "out-1",
+                title = "Hamza's ride · 1 seat(s)",
+                subtitle = "PWD → Blue Area · 8:15–8:30 AM",
+                statusText = "Waiting",
+                statusTone = PillTone.VioletSoft,
+                canCancel = true,
+                roomId = null,
+            )
+        ),
+        bookings = listOf(
+            BookingUi(
+                id = "book-1",
+                title = "Riding with Usman",
+                subtitle = "Naval Anchorage → Blue Area · Mon–Fri · 8:10–8:25 AM",
+                roomId = "room-1",
+                canCancel = true,
+            )
+        )
     )
 
     val empty = MyRidesUiState()

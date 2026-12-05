@@ -48,6 +48,7 @@ import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.MatchingRepository
 import org.onmyway.project.domain.repository.ProfileRepository
@@ -64,8 +65,9 @@ fun TodayRoute(
     profileRepository: ProfileRepository = koinInject(),
     commutePostRepository: CommutePostRepository = koinInject(),
     matchingRepository: MatchingRepository = koinInject(),
+    bookingRepository: BookingRepository = koinInject(),
     viewModel: TodayViewModel = viewModel {
-        TodayViewModel(authRepository, profileRepository, commutePostRepository, matchingRepository)
+        TodayViewModel(authRepository, profileRepository, commutePostRepository, matchingRepository, bookingRepository)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

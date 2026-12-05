@@ -11,4 +11,10 @@ sealed interface MyRidesUiIntent {
     data object DeleteConfirmed : MyRidesUiIntent
     data object DeleteDismissed : MyRidesUiIntent
     data class RetrySync(val id: String) : MyRidesUiIntent
+    data class EditClicked(val id: String) : MyRidesUiIntent
+    data class CancelOutgoingClicked(val id: String) : MyRidesUiIntent
+    data class CancelBookingClicked(val id: String) : MyRidesUiIntent
+    data object CancelBookingConfirmed : MyRidesUiIntent
+    data object CancelBookingDismissed : MyRidesUiIntent
+    data object MessageShown : MyRidesUiIntent
 }

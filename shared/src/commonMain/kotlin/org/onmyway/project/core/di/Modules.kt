@@ -5,18 +5,24 @@ import org.koin.dsl.module
 import org.onmyway.project.core.database.AppDatabase
 import org.onmyway.project.data.local.LocalDataCleaner
 import org.onmyway.project.data.remote.AreaRemoteDataSource
+import org.onmyway.project.data.remote.BookingRemoteDataSource
 import org.onmyway.project.data.remote.CommutePostRemoteDataSource
 import org.onmyway.project.data.remote.MatchingRemoteDataSource
 import org.onmyway.project.data.remote.ProfileRemoteDataSource
+import org.onmyway.project.data.remote.SeatRequestRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseAreaRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseBookingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseCommutePostRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseMatchingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
 import org.onmyway.project.data.repository.AreaRepositoryImpl
 import org.onmyway.project.data.repository.AuthRepositoryImpl
+import org.onmyway.project.data.repository.BookingRepositoryImpl
 import org.onmyway.project.data.repository.CommutePostRepositoryImpl
 import org.onmyway.project.data.repository.MatchingRepositoryImpl
 import org.onmyway.project.data.repository.ProfileRepositoryImpl
+import org.onmyway.project.data.repository.SeatRequestRepositoryImpl
 import org.onmyway.project.data.repository.SyncRepositoryImpl
 import org.onmyway.project.data.sync.CommutePostExecutor
 import org.onmyway.project.data.sync.OutboxProcessor
@@ -27,9 +33,11 @@ import org.onmyway.project.data.sync.SyncScheduler
 import org.onmyway.project.data.sync.SyncSchedulerImpl
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.MatchingRepository
 import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
 
 val repositoryModule = module {
@@ -51,6 +59,12 @@ val repositoryModule = module {
     // Matching Data
     single<MatchingRemoteDataSource> { SupabaseMatchingRemoteDataSource(get()) }
     single<MatchingRepository> { MatchingRepositoryImpl(get(), get(), Clock.System) }
+
+    // Seat Requests & Bookings Data
+    single<BookingRemoteDataSource> { SupabaseBookingRemoteDataSource(get()) }
+    single<BookingRepository> { BookingRepositoryImpl(get(), get(), get(), get()) }
+    single<SeatRequestRemoteDataSource> { SupabaseSeatRequestRemoteDataSource(get()) }
+    single<SeatRequestRepository> { SeatRequestRepositoryImpl(get(), get(), get(), get(), get(), get()) }
 
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }

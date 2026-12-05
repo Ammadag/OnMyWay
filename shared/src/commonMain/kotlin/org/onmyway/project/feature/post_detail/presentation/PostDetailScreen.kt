@@ -67,6 +67,7 @@ import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.model.SeatRequestStatus
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.MatchingRepository
+import org.onmyway.project.domain.repository.SeatRequestRepository
 
 @Composable
 fun PostDetailRoute(
@@ -74,9 +75,10 @@ fun PostDetailRoute(
     onBack: () -> Unit,
     onOpenChat: (String) -> Unit,
     matchingRepository: MatchingRepository = koinInject(),
+    seatRequestRepository: SeatRequestRepository = koinInject(),
     authRepository: AuthRepository = koinInject(),
     viewModel: PostDetailViewModel = viewModel {
-        PostDetailViewModel(postId, matchingRepository, authRepository)
+        PostDetailViewModel(postId, matchingRepository, seatRequestRepository, authRepository)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
