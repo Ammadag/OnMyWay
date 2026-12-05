@@ -27,6 +27,7 @@ import org.onmyway.project.data.repository.MatchingRepositoryImpl
 import org.onmyway.project.data.repository.ProfileRepositoryImpl
 import org.onmyway.project.data.repository.SeatRequestRepositoryImpl
 import org.onmyway.project.data.repository.SyncRepositoryImpl
+import org.onmyway.project.data.sync.BackgroundSyncRunner
 import org.onmyway.project.data.sync.ChatExecutor
 import org.onmyway.project.data.sync.CommutePostExecutor
 import org.onmyway.project.data.sync.OutboxProcessor
@@ -84,7 +85,8 @@ val repositoryModule = module {
     single { OutboxProcessor(get(), listOf(get<CommutePostExecutor>(), get<ChatExecutor>()), get(), get(), Clock.System) }
     single { SyncCoordinator(get(), get(), get(), get()) }
     single { RealtimeCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
-    single<SyncScheduler> { SyncSchedulerImpl(get()) }
+    single { BackgroundSyncRunner(get(), get(), get(), get(), get()) }
+    single<SyncScheduler> { SyncSchedulerImpl(get(), get()) }
     single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), Clock.System) }
 
     // Commute Post Data

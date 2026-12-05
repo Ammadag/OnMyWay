@@ -68,6 +68,7 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.datastore.preferences)
             implementation(libs.play.services.location)
+            implementation(libs.androidx.work.runtime.ktx)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

@@ -9,6 +9,8 @@ import org.onmyway.project.core.datastore.createDataStore
 import org.onmyway.project.core.location.AndroidLocationProvider
 import org.onmyway.project.core.network.AndroidNetworkMonitor
 import org.onmyway.project.core.network.NetworkMonitor
+import org.onmyway.project.data.sync.AndroidPlatformSyncScheduler
+import org.onmyway.project.data.sync.PlatformSyncScheduler
 import org.onmyway.project.domain.service.LocationProvider
 
 actual val platformModule = module {
@@ -19,4 +21,5 @@ actual val platformModule = module {
     }
     single<NetworkMonitor> { AndroidNetworkMonitor(androidContext()) }
     single<LocationProvider> { AndroidLocationProvider(androidContext()) }
+    single<PlatformSyncScheduler> { AndroidPlatformSyncScheduler(androidContext()) }
 }

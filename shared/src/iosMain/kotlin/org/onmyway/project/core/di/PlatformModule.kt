@@ -9,6 +9,8 @@ import org.onmyway.project.core.datastore.createDataStore
 import org.onmyway.project.core.location.IosLocationProvider
 import org.onmyway.project.core.network.IosNetworkMonitor
 import org.onmyway.project.core.network.NetworkMonitor
+import org.onmyway.project.data.sync.IosPlatformSyncScheduler
+import org.onmyway.project.data.sync.PlatformSyncScheduler
 import org.onmyway.project.domain.service.LocationProvider
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
@@ -30,4 +32,5 @@ actual val platformModule = module {
     }
     single<NetworkMonitor> { IosNetworkMonitor() }
     single<LocationProvider> { IosLocationProvider() }
+    single<PlatformSyncScheduler> { IosPlatformSyncScheduler() }
 }

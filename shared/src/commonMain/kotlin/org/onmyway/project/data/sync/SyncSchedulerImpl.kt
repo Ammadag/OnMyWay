@@ -2,9 +2,11 @@ package org.onmyway.project.data.sync
 
 class SyncSchedulerImpl(
     private val coordinator: SyncCoordinator,
+    private val platformScheduler: PlatformSyncScheduler,
 ) : SyncScheduler {
+
     override fun schedulePeriodic() {
-        // TODO(sync-background)
+        platformScheduler.schedulePeriodic()
     }
 
     override fun requestImmediate() {
