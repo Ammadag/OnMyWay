@@ -36,4 +36,7 @@ sealed interface Route {
 
     @Serializable
     data object FindRide : Route
+
+    @Serializable
+    data class EditPost(val postId: String) : Route
 }

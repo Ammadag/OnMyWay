@@ -154,10 +154,18 @@ fun AppNavHost(
             composable<Route.CreatePost> {
                 CreatePostRoute(onClose = { navController.popBackStack() })
             }
+            composable<Route.EditPost> { backStackEntry ->
+                val route: Route.EditPost = backStackEntry.toRoute()
+                CreatePostRoute(
+                    postId = route.postId,
+                    onClose = { navController.popBackStack() },
+                )
+            }
             composable<Route.MyRides> {
                 MyRidesRoute(
                     onOpenChat = { roomId -> navController.navigate(Route.ChatThread(roomId)) },
                     onOpenCreatePost = { navController.navigate(Route.CreatePost) },
+                    onOpenEditPost = { postId -> navController.navigate(Route.EditPost(postId)) },
                 )
             }
             composable<Route.ChatList> {

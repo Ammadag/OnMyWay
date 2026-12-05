@@ -3,12 +3,13 @@ package org.onmyway.project.feature.create_post.presentation
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.presentation.MviViewModel
 import org.onmyway.project.domain.model.Area
+import org.onmyway.project.domain.model.AreaKind
 import org.onmyway.project.domain.model.CommutePostDetails
 import org.onmyway.project.domain.model.CommutePostDraft
 import org.onmyway.project.domain.model.CommutePostType
@@ -21,7 +22,10 @@ import org.onmyway.project.domain.repository.CommutePostRepository
 class CreatePostViewModel(
     private val areaRepository: AreaRepository,
     private val commutePostRepository: CommutePostRepository,
-) : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(CreatePostUiState()) {
+    val editPostId: String? = null,
+) : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(
+    CreatePostUiState(isEditing = editPostId != null)
+) {
 
     private var allAreas: List<Area> = emptyList()
 
@@ -34,6 +38,56 @@ class CreatePostViewModel(
         }
         viewModelScope.launch {
             areaRepository.refreshAreas()
+        }
+
+        if (editPostId != null) {
+            viewModelScope.launch {
+                val post = commutePostRepository.observeMyPost(editPostId).firstOrNull()
+                if (post != null) {
+                    val kindEnum = if (post.type == CommutePostType.RIDE_OFFER) PostKind.Offer else PostKind.Request
+                    val pickupArea = allAreas.find { it.name.equals(post.pickup.title, ignoreCase = true) }
+                        ?: Area("custom:${post.pickup.title}", post.pickup.title, "Custom", post.pickup.point, AreaKind.NEIGHBOURHOOD)
+                    val dropOffArea = allAreas.find { it.name.equals(post.dropOff.title, ignoreCase = true) }
+                        ?: Area("custom:${post.dropOff.title}", post.dropOff.title, "Custom", post.dropOff.point, AreaKind.OFFICE_HUB)
+
+                    var seatsOff = 3
+                    var fuelPkr = ""
+                    var seatsNeed = 1
+                    var minB = ""
+                    var maxB = ""
+                    var latestArr: LocalTime? = null
+
+                    when (val d = post.details) {
+                        is CommutePostDetails.Offer -> {
+                            seatsOff = d.totalSeats
+                            fuelPkr = d.fuelShareSuggestionPkr?.toString() ?: ""
+                        }
+                        is CommutePostDetails.Request -> {
+                            seatsNeed = d.seatsNeeded
+                            minB = d.budgetMinPkr?.toString() ?: ""
+                            maxB = d.budgetMaxPkr?.toString() ?: ""
+                            latestArr = d.latestArrival
+                        }
+                    }
+
+                    setState {
+                        copy(
+                            kind = kindEnum,
+                            pickup = pickupArea,
+                            dropOff = dropOffArea,
+                            departFrom = post.schedule.departureFrom,
+                            departTo = post.schedule.departureTo,
+                            arriveBy = latestArr,
+                            days = post.schedule.days,
+                            seatsOffered = seatsOff,
+                            fuelSharePkr = fuelPkr,
+                            seatsNeeded = seatsNeed,
+                            budgetMinPkr = minB,
+                            budgetMaxPkr = maxB,
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -52,7 +106,11 @@ class CreatePostViewModel(
 
     override fun onIntent(intent: CreatePostUiIntent) {
         when (intent) {
-            is CreatePostUiIntent.KindSelected -> setState { copy(kind = intent.kind, errors = emptyMap()) }
+            is CreatePostUiIntent.KindSelected -> {
+                if (!currentState.isEditing) {
+                    setState { copy(kind = intent.kind, errors = emptyMap()) }
+                }
+            }
             is CreatePostUiIntent.AreaPickerOpened -> {
                 setState { copy(areaPicker = intent.target, areaQuery = "") }
                 updateFilteredAreas()
@@ -220,17 +278,24 @@ class CreatePostViewModel(
         setState { copy(isPublishing = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val result = commutePostRepository.createPost(draft)
+            val targetId = editPostId
+            val result = if (targetId != null) {
+                commutePostRepository.updatePost(targetId, draft)
+            } else {
+                commutePostRepository.createPost(draft)
+            }
+
             when (result) {
                 is AppResult.Success -> {
                     setState { copy(isPublishing = false) }
                     sendEffect(CreatePostUiEffect.Published)
                 }
                 is AppResult.Error -> {
+                    val msg = if (targetId != null) "Couldn't save changes. Please try again." else "Couldn't create post. Please try again."
                     setState {
                         copy(
                             isPublishing = false,
-                            errorMessage = "Couldn't create post. Please try again.",
+                            errorMessage = msg,
                         )
                     }
                 }

@@ -19,6 +19,7 @@ data class AreaUi(
 )
 
 data class CreatePostUiState(
+    val isEditing: Boolean = false,
     val kind: PostKind = PostKind.Offer,
     val pickup: Area? = null,
     val dropOff: Area? = null,
@@ -45,5 +46,5 @@ data class CreatePostUiState(
     val errorMessage: String? = null,
     val errors: Map<String, String> = emptyMap(),
 ) {
-    val publishLabel get() = if (kind == PostKind.Offer) "Publish ride offer" else "Publish ride request"
+    val publishLabel get() = if (isEditing) "Save changes" else if (kind == PostKind.Offer) "Publish ride offer" else "Publish ride request"
 }

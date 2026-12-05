@@ -76,10 +76,11 @@ fun LocalTime.formatAmPm(): String {
 
 @Composable
 fun CreatePostRoute(
+    postId: String? = null,
     onClose: () -> Unit,
     areaRepository: AreaRepository = koinInject(),
     commutePostRepository: CommutePostRepository = koinInject(),
-    viewModel: CreatePostViewModel = viewModel { CreatePostViewModel(areaRepository, commutePostRepository) },
+    viewModel: CreatePostViewModel = viewModel { CreatePostViewModel(areaRepository, commutePostRepository, postId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -128,7 +129,7 @@ fun CreatePostScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = "Post your route", style = type.titleM, color = colors.text)
+                Text(text = if (state.isEditing) "Edit route" else "Post your route", style = type.titleM, color = colors.text)
                 IconCircleButton(
                     icon = OmwIcons.Close,
                     contentDescription = "Close",
