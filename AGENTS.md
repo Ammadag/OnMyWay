@@ -38,6 +38,9 @@ These instructions are strict. Follow them before creating, modifying, or deleti
     passed into `initKoin(AppConfig)`.
 14. Google Routes calls go through a Supabase Edge Function, never directly from the app.
 15. Layer rules are enforced by Konsist architecture tests in `androidHostTest`.
+16. The repository root **is** the Gradle root (`settings.gradle.kts`, `androidApp/`, `shared/`, `iosApp/`, `supabase/`).
+    Never create a nested project folder or a second Gradle root, never move or flatten folders, never run
+    `git init` or replace `.git`, and never delete files you did not create in the current task.
 
 ---
 

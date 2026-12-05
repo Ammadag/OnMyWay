@@ -1,16 +1,20 @@
-# Repo root. The Gradle project lives in OnMyWay/ — never add Gradle files here.
-.gradle/
-.kotlin/
-build/
-.idea/
 *.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
 local.properties
+.idea
 .DS_Store
-
-# No Gradle project at the repo root — it lives in OnMyWay/ only.
-/settings.gradle.kts
-/build.gradle.kts
-/gradle.properties
-/gradle/
-/gradlew
-/gradlew.bat
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+iosApp/Configuration/Secrets.xcconfig

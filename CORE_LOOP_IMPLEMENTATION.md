@@ -15,7 +15,7 @@
 > Backend contract: `supabase/README.md` §3 (read it fully before Phase 2). Architecture: `AGENTS.md` §0.
 > Offline rules: `docs/decisions/offline_first.md`. Previous milestone: `docs/decisions/post_route_notes.md`.
 
-Paths are relative to `OnMyWay/OnMyWay/`. `<common>` = `shared/src/commonMain/kotlin/org/onmyway/project`,
+Paths are relative to the repository root (it is also the Gradle root). `<common>` = `shared/src/commonMain/kotlin/org/onmyway/project`,
 `<android>` = `shared/src/androidMain/kotlin/org/onmyway/project`, `<ios>` = `shared/src/iosMain/kotlin/org/onmyway/project`.
 
 ---
@@ -28,7 +28,7 @@ Paths are relative to `OnMyWay/OnMyWay/`. `<common>` = `shared/src/commonMain/ko
    explicit `git add <paths>` (never `git add -A` / `git add .`). Never push, merge, rebase or delete branches.
    Never commit `local.properties`, `iosApp/Configuration/Secrets.xcconfig`, or anything under `build/`.
    Leave `iosApp/iosApp.xcodeproj/project.pbxproj` out of commits.
-3. **Scope:** work only inside `OnMyWay/OnMyWay/`. Never create Gradle files anywhere else. Never edit
+3. **Scope:** work only inside this repository. Never create another Gradle root or nested project folder. Never edit
    `local.properties`, `Secrets.xcconfig`, or any file in `supabase/migrations/` (the server is finished — see §1).
 4. **Verify after every phase** (all four must pass before committing):
    ```bash
