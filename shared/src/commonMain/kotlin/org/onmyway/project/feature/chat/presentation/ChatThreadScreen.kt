@@ -21,10 +21,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
 import org.onmyway.project.core.designsystem.components.AvatarTone
 import org.onmyway.project.core.designsystem.components.ChatComposer
 import org.onmyway.project.core.designsystem.components.DarkHeader
@@ -46,6 +51,10 @@ import org.onmyway.project.core.designsystem.components.SystemPill
 import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
+import org.onmyway.project.domain.repository.SeatRequestRepository
 
 @Composable
 fun ChatThreadRoute(
@@ -53,7 +62,13 @@ fun ChatThreadRoute(
     onBack: () -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenReport: () -> Unit,
-    viewModel: ChatThreadViewModel = viewModel { ChatThreadViewModel(roomId) },
+    chatRepository: ChatRepository = koinInject(),
+    bookingRepository: BookingRepository = koinInject(),
+    seatRequestRepository: SeatRequestRepository = koinInject(),
+    authRepository: AuthRepository = koinInject(),
+    viewModel: ChatThreadViewModel = viewModel {
+        ChatThreadViewModel(roomId, chatRepository, bookingRepository, seatRequestRepository, authRepository)
+    },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -81,150 +96,166 @@ fun ChatThreadScreen(
 ) {
     val colors = OmwTheme.colors
     val type = OmwTheme.type
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .imePadding(),
-    ) {
-        // 1. DarkHeader
-        DarkHeader(spacing = 12.dp) {
-            val header = state.header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { onIntent(ChatThreadUiIntent.BackClicked) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(imageVector = OmwIcons.Back, contentDescription = "Back", tint = colors.onInk)
-                }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbarHostState.showSnackbar(it)
+            onIntent(ChatThreadUiIntent.MessageShown)
+        }
+    }
 
-                Spacer(modifier = Modifier.width(4.dp))
-
-                OmwAvatar(
-                    initials = header?.initials ?: "??",
-                    size = 42.dp,
-                    tone = AvatarTone.Lime,
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = header?.name ?: "Chat", style = type.bodyStrongL, color = colors.onInk)
-                    if (header != null) {
-                        Text(text = header.roleLine, style = type.label, color = colors.onInkMuted)
-                    }
-                }
-
-                IconCircleButton(
-                    icon = OmwIcons.Shield,
-                    contentDescription = "Report or block",
-                    onClick = { onIntent(ChatThreadUiIntent.ReportClicked) },
-                    onDark = true,
-                )
-            }
-
-            if (header != null) {
-                Spacer(modifier = Modifier.height(12.dp))
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = colors.background,
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .imePadding(),
+        ) {
+            // 1. DarkHeader
+            DarkHeader(spacing = 12.dp) {
+                val header = state.header
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(OmwShapes.cardS)
-                        .background(colors.inkRaised)
-                        .clickable { onIntent(ChatThreadUiIntent.RideContextClicked) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(colors.lime),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = header.rideTitle, style = type.labelStrong.copy(fontSize = 13.sp), color = colors.onInk)
-                        Text(text = header.rideStatus, style = type.label, color = colors.onInkMuted)
+                            .clickable { onIntent(ChatThreadUiIntent.BackClicked) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(imageVector = OmwIcons.Back, contentDescription = "Back", tint = colors.onInk)
                     }
-                    Icon(imageVector = OmwIcons.Chevron, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onInkMuted)
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    OmwAvatar(
+                        initials = header?.initials ?: "??",
+                        size = 42.dp,
+                        tone = AvatarTone.Lime,
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = header?.name ?: "Chat", style = type.bodyStrongL, color = colors.onInk)
+                        if (header != null) {
+                            Text(text = header.roleLine, style = type.label, color = colors.onInkMuted)
+                        }
+                    }
+
+                    IconCircleButton(
+                        icon = OmwIcons.Shield,
+                        contentDescription = "Report or block",
+                        onClick = { onIntent(ChatThreadUiIntent.ReportClicked) },
+                        onDark = true,
+                    )
+                }
+
+                if (header != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(OmwShapes.cardS)
+                            .background(colors.inkRaised)
+                            .clickable { onIntent(ChatThreadUiIntent.RideContextClicked) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(colors.lime),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = header.rideTitle, style = type.labelStrong.copy(fontSize = 13.sp), color = colors.onInk)
+                            Text(text = header.rideStatus, style = type.label, color = colors.onInkMuted)
+                        }
+                        Icon(imageVector = OmwIcons.Chevron, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onInkMuted)
+                    }
                 }
             }
-        }
 
-        // 2. Messages List
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (state.items.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                        PrivacyNote(text = "Say hello to start planning your commute.")
+            // 2. Messages List
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (state.items.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                            PrivacyNote(text = "Say hello to start planning your commute.")
+                        }
                     }
-                }
-            } else {
-                items(state.items) { item ->
-                    when (item) {
-                        is ChatItemUi.System -> SystemPill(text = item.text)
-                        is ChatItemUi.Message -> {
-                            val align = if (item.mine) Alignment.End else Alignment.Start
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = align,
-                            ) {
-                                MessageBubble(text = item.text, mine = item.mine)
-                                MessageMeta(text = item.meta, mine = item.mine)
+                } else {
+                    items(state.items) { item ->
+                        when (item) {
+                            is ChatItemUi.System -> SystemPill(text = item.text)
+                            is ChatItemUi.Message -> {
+                                val align = if (item.mine) Alignment.End else Alignment.Start
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onIntent(ChatThreadUiIntent.MessageTapped(item.id)) },
+                                    horizontalAlignment = align,
+                                ) {
+                                    MessageBubble(text = item.text, mine = item.mine)
+                                    MessageMeta(text = item.meta, mine = item.mine)
+                                }
                             }
                         }
                     }
-                }
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        PrivacyNote(text = "Phone numbers stay hidden. Use the shield button to report or block.")
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            PrivacyNote(text = "Phone numbers stay hidden. Use the shield button to report or block.")
+                        }
                     }
                 }
             }
-        }
 
-        // 3. Bottom Composer Block
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.background)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 22.dp),
-        ) {
-            if (state.quickReplies.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    state.quickReplies.forEach { text ->
-                        QuickReplyChip(text = text, onClick = { onIntent(ChatThreadUiIntent.QuickReplyClicked(text)) })
+            // 3. Bottom Composer Block
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 22.dp),
+            ) {
+                if (state.quickReplies.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        state.quickReplies.forEach { text ->
+                            QuickReplyChip(text = text, onClick = { onIntent(ChatThreadUiIntent.QuickReplyClicked(text)) })
+                        }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+
+                val firstName = state.header?.name?.substringBefore(" ") ?: ""
+                val placeholder = if (firstName.isNotBlank()) "Message $firstName…" else "Message…"
+
+                ChatComposer(
+                    value = state.draft,
+                    onValueChange = { onIntent(ChatThreadUiIntent.DraftChanged(it)) },
+                    onSend = { onIntent(ChatThreadUiIntent.SendClicked) },
+                    placeholder = placeholder,
+                )
             }
-
-            val firstName = state.header?.name?.substringBefore(" ") ?: ""
-            val placeholder = if (firstName.isNotBlank()) "Message $firstName…" else "Message…"
-
-            ChatComposer(
-                value = state.draft,
-                onValueChange = { onIntent(ChatThreadUiIntent.DraftChanged(it)) },
-                onSend = { onIntent(ChatThreadUiIntent.SendClicked) },
-                placeholder = placeholder,
-            )
         }
     }
 }

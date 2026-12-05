@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import org.koin.compose.koinInject
 import org.onmyway.project.core.designsystem.components.DarkHeader
 import org.onmyway.project.core.designsystem.components.OmwAvatar
 import org.onmyway.project.core.designsystem.components.OmwCard
@@ -32,11 +33,13 @@ import org.onmyway.project.core.designsystem.components.PillTone
 import org.onmyway.project.core.designsystem.components.PrivacyNote
 import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwTheme
+import org.onmyway.project.domain.repository.ChatRepository
 
 @Composable
 fun ChatListRoute(
     onOpenThread: (String) -> Unit,
-    viewModel: ChatListViewModel = viewModel { ChatListViewModel() },
+    chatRepository: ChatRepository = koinInject(),
+    viewModel: ChatListViewModel = viewModel { ChatListViewModel(chatRepository) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

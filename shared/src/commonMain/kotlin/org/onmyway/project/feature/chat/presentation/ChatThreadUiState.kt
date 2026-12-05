@@ -5,6 +5,7 @@ data class ChatThreadUiState(
     val items: List<ChatItemUi> = emptyList(),
     val draft: String = "",
     val quickReplies: List<String> = listOf("Running 5 min late", "At the pickup"),
+    val message: String? = null,
 )
 
 data class ChatHeaderUi(
@@ -13,7 +14,7 @@ data class ChatHeaderUi(
     val roleLine: String,
     val rideTitle: String,
     val rideStatus: String,
-    val postId: String,
+    val postId: String?,
 )
 
 sealed interface ChatItemUi {

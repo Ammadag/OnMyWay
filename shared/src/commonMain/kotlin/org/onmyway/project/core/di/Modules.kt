@@ -6,12 +6,14 @@ import org.onmyway.project.core.database.AppDatabase
 import org.onmyway.project.data.local.LocalDataCleaner
 import org.onmyway.project.data.remote.AreaRemoteDataSource
 import org.onmyway.project.data.remote.BookingRemoteDataSource
+import org.onmyway.project.data.remote.ChatRemoteDataSource
 import org.onmyway.project.data.remote.CommutePostRemoteDataSource
 import org.onmyway.project.data.remote.MatchingRemoteDataSource
 import org.onmyway.project.data.remote.ProfileRemoteDataSource
 import org.onmyway.project.data.remote.SeatRequestRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseAreaRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseBookingRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseChatRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseCommutePostRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseMatchingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
@@ -19,11 +21,13 @@ import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
 import org.onmyway.project.data.repository.AreaRepositoryImpl
 import org.onmyway.project.data.repository.AuthRepositoryImpl
 import org.onmyway.project.data.repository.BookingRepositoryImpl
+import org.onmyway.project.data.repository.ChatRepositoryImpl
 import org.onmyway.project.data.repository.CommutePostRepositoryImpl
 import org.onmyway.project.data.repository.MatchingRepositoryImpl
 import org.onmyway.project.data.repository.ProfileRepositoryImpl
 import org.onmyway.project.data.repository.SeatRequestRepositoryImpl
 import org.onmyway.project.data.repository.SyncRepositoryImpl
+import org.onmyway.project.data.sync.ChatExecutor
 import org.onmyway.project.data.sync.CommutePostExecutor
 import org.onmyway.project.data.sync.OutboxProcessor
 import org.onmyway.project.data.sync.OutboxWriter
@@ -34,6 +38,7 @@ import org.onmyway.project.data.sync.SyncSchedulerImpl
 import org.onmyway.project.domain.repository.AreaRepository
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.MatchingRepository
 import org.onmyway.project.domain.repository.ProfileRepository
@@ -66,11 +71,16 @@ val repositoryModule = module {
     single<SeatRequestRemoteDataSource> { SupabaseSeatRequestRemoteDataSource(get()) }
     single<SeatRequestRepository> { SeatRequestRepositoryImpl(get(), get(), get(), get(), get(), get()) }
 
+    // Chat Data
+    single<ChatRemoteDataSource> { SupabaseChatRemoteDataSource(get()) }
+    single<ChatRepository> { ChatRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), Clock.System) }
+
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }
     single { CommutePostExecutor(get(), get(), Clock.System) }
+    single { ChatExecutor(get(), get()) }
     single { RetryPolicy() }
-    single { OutboxProcessor(get(), listOf(get<CommutePostExecutor>()), get(), get(), Clock.System) }
+    single { OutboxProcessor(get(), listOf(get<CommutePostExecutor>(), get<ChatExecutor>()), get(), get(), Clock.System) }
     single { SyncCoordinator(get(), get(), get(), get()) }
     single<SyncScheduler> { SyncSchedulerImpl(get()) }
     single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), Clock.System) }

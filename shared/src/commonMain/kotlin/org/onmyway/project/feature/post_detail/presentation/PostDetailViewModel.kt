@@ -9,6 +9,7 @@ import org.onmyway.project.core.presentation.toPostDetailUi
 import org.onmyway.project.core.presentation.toUserMessage
 import org.onmyway.project.domain.model.CommutePostDetails
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.MatchingRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 
@@ -16,11 +17,13 @@ class PostDetailViewModel(
     val postId: String,
     private val matchingRepository: MatchingRepository,
     private val seatRequestRepository: SeatRequestRepository,
+    private val chatRepository: ChatRepository,
     private val authRepository: AuthRepository,
 ) : MviViewModel<PostDetailUiState, PostDetailUiIntent, PostDetailUiEffect>(
     initialState = PostDetailUiState(isLoading = true)
 ) {
     private var outgoingRequestId: String? = null
+    private var currentRoomId: String? = null
     private var availableSeats: Int = 1
 
     init {
@@ -29,6 +32,7 @@ class PostDetailViewModel(
         viewModelScope.launch {
             seatRequestRepository.observeMyRequestFor(postId).collectLatest { req ->
                 outgoingRequestId = req?.id
+                currentRoomId = req?.roomId
                 setState { copy(requestStatus = req?.status) }
             }
         }
@@ -72,7 +76,23 @@ class PostDetailViewModel(
             PostDetailUiIntent.RetryClicked -> loadPost()
             PostDetailUiIntent.MessageShown -> setState { copy(message = null) }
             PostDetailUiIntent.MessageClicked -> {
-                // Wired in Phase 4.6
+                val knownRoomId = currentRoomId
+                if (knownRoomId != null) {
+                    sendEffect(PostDetailUiEffect.OpenChat(knownRoomId))
+                } else {
+                    setState { copy(busy = true) }
+                    viewModelScope.launch {
+                        when (val res = chatRepository.openRoomForPost(postId)) {
+                            is AppResult.Success -> {
+                                setState { copy(busy = false) }
+                                sendEffect(PostDetailUiEffect.OpenChat(res.data))
+                            }
+                            is AppResult.Error -> {
+                                setState { copy(busy = false, message = res.error.toUserMessage()) }
+                            }
+                        }
+                    }
+                }
             }
             PostDetailUiIntent.RequestSeatClicked -> {
                 val maxS = minOf(4, availableSeats.coerceAtLeast(1))

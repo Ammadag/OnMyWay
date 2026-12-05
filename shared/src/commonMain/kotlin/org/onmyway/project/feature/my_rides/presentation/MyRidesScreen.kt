@@ -57,6 +57,7 @@ import org.onmyway.project.core.designsystem.spacing.Spacing
 import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
@@ -70,8 +71,9 @@ fun MyRidesRoute(
     syncRepository: SyncRepository = koinInject(),
     seatRequestRepository: SeatRequestRepository = koinInject(),
     bookingRepository: BookingRepository = koinInject(),
+    chatRepository: ChatRepository = koinInject(),
     viewModel: MyRidesViewModel = viewModel {
-        MyRidesViewModel(commutePostRepository, syncRepository, seatRequestRepository, bookingRepository)
+        MyRidesViewModel(commutePostRepository, syncRepository, seatRequestRepository, bookingRepository, chatRepository)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

@@ -20,6 +20,8 @@ import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.common.GeoPoint
 import org.onmyway.project.core.presentation.daysLabel
 import org.onmyway.project.domain.model.Booking
+import org.onmyway.project.domain.model.ChatMessage
+import org.onmyway.project.domain.model.ChatRoom
 import org.onmyway.project.domain.model.CommutePost
 import org.onmyway.project.domain.model.CommutePostDetails
 import org.onmyway.project.domain.model.CommutePostDraft
@@ -31,6 +33,7 @@ import org.onmyway.project.domain.model.PostVisibility
 import org.onmyway.project.domain.model.SeatRequest
 import org.onmyway.project.domain.model.SyncStatus
 import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
@@ -68,6 +71,20 @@ private class FakeBookingRepo : BookingRepository {
     override fun observeMyBookings(): Flow<List<Booking>> = flowOf(emptyList())
     override suspend fun refresh(): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun cancel(bookingId: String): AppResult<Unit> = AppResult.Success(Unit)
+}
+
+private class FakeChatRepo : ChatRepository {
+    override fun observeRooms(): Flow<List<ChatRoom>> = flowOf(emptyList())
+    override fun observeRoom(roomId: String): Flow<ChatRoom?> = flowOf(null)
+    override fun observeMessages(roomId: String): Flow<List<ChatMessage>> = flowOf(emptyList())
+    override fun observeUnreadTotal(): Flow<Int> = flowOf(0)
+    override suspend fun refreshRooms(): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun refreshMessages(roomId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun sendMessage(roomId: String, body: String): AppResult<String> = AppResult.Success("m1")
+    override suspend fun retryMessage(messageId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun markRead(roomId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun openRoomForPost(postId: String): AppResult<String> = AppResult.Success("room-1")
+    override suspend fun openRoomForRequest(requestId: String): AppResult<String> = AppResult.Success("room-1")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -116,7 +133,8 @@ class MyRidesViewModelTest {
         val syncRepo = FakeSyncRepo()
         val seatReqRepo = FakeSeatRequestRepo()
         val bookingRepo = FakeBookingRepo()
-        val vm = MyRidesViewModel(postRepo, syncRepo, seatReqRepo, bookingRepo)
+        val chatRepo = FakeChatRepo()
+        val vm = MyRidesViewModel(postRepo, syncRepo, seatReqRepo, bookingRepo, chatRepo)
 
         testScheduler.advanceUntilIdle()
 

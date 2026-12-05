@@ -7,4 +7,6 @@ sealed interface ChatThreadUiIntent {
     data class DraftChanged(val text: String) : ChatThreadUiIntent
     data object SendClicked : ChatThreadUiIntent
     data class QuickReplyClicked(val text: String) : ChatThreadUiIntent
+    data class MessageTapped(val id: String) : ChatThreadUiIntent
+    data object MessageShown : ChatThreadUiIntent
 }

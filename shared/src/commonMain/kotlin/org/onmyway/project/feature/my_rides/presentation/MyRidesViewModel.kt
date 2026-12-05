@@ -25,6 +25,7 @@ import org.onmyway.project.domain.model.SeatRequest
 import org.onmyway.project.domain.model.SeatRequestStatus
 import org.onmyway.project.domain.model.SyncStatus
 import org.onmyway.project.domain.repository.BookingRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
@@ -34,6 +35,7 @@ class MyRidesViewModel(
     private val syncRepository: SyncRepository,
     private val seatRequestRepository: SeatRequestRepository,
     private val bookingRepository: BookingRepository,
+    private val chatRepository: ChatRepository,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<MyRidesUiState, MyRidesUiIntent, MyRidesUiEffect>(MyRidesUiState()) {
 
@@ -238,7 +240,25 @@ class MyRidesViewModel(
                 }
             }
             MyRidesUiIntent.CancelBookingDismissed -> setState { copy(confirmCancelBookingId = null) }
-            is MyRidesUiIntent.MessageClicked -> sendEffect(MyRidesUiEffect.OpenChat(intent.id))
+            is MyRidesUiIntent.MessageClicked -> {
+                val req = currentState.requests.find { it.id == intent.id }
+                if (req != null) {
+                    viewModelScope.launch {
+                        setState { copy(busyIds = busyIds + intent.id) }
+                        when (val res = chatRepository.openRoomForRequest(intent.id)) {
+                            is AppResult.Success -> {
+                                setState { copy(busyIds = busyIds - intent.id) }
+                                sendEffect(MyRidesUiEffect.OpenChat(res.data))
+                            }
+                            is AppResult.Error -> {
+                                setState { copy(busyIds = busyIds - intent.id, message = res.error.toUserMessage()) }
+                            }
+                        }
+                    }
+                } else {
+                    sendEffect(MyRidesUiEffect.OpenChat(intent.id))
+                }
+            }
             MyRidesUiIntent.PostRouteClicked -> sendEffect(MyRidesUiEffect.OpenCreatePost)
             is MyRidesUiIntent.EditClicked -> sendEffect(MyRidesUiEffect.OpenEditPost(intent.id))
             is MyRidesUiIntent.PauseClicked -> {
