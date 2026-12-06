@@ -174,7 +174,10 @@ fun AppNavHost(
                 )
             }
             composable<Route.CreatePost> {
-                CreatePostRoute(onClose = { navController.popBackStack() })
+                CreatePostRoute(
+                    onClose = { navController.popBackStack() },
+                    onOpenVerification = { navController.navigate(Route.VerificationCenter) },
+                )
             }
             composable<Route.EditPost> { backStackEntry ->
                 val route: Route.EditPost = backStackEntry.toRoute()

@@ -24,4 +24,6 @@ sealed interface CreatePostUiIntent {
     data object PublishClicked : CreatePostUiIntent
     data object CloseClicked : CreatePostUiIntent
     data object ErrorDismissed : CreatePostUiIntent
+    data object DismissOfferGating : CreatePostUiIntent
+    data object OpenVerificationClicked : CreatePostUiIntent
 }

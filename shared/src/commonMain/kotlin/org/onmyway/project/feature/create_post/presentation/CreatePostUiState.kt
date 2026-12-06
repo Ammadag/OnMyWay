@@ -20,7 +20,15 @@ data class AreaUi(
 
 data class CreatePostUiState(
     val isEditing: Boolean = false,
-    val kind: PostKind = PostKind.Offer,
+    val kind: PostKind = PostKind.Request,
+    val canOffer: Boolean = false,
+    val cnicVerified: Boolean = false,
+    val licenceVerified: Boolean = false,
+    val carVerified: Boolean = false,
+    val cnicInReview: Boolean = false,
+    val licenceInReview: Boolean = false,
+    val carInReview: Boolean = false,
+    val showOfferGatingSheet: Boolean = false,
     val pickup: Area? = null,
     val dropOff: Area? = null,
     val departFrom: LocalTime? = null,

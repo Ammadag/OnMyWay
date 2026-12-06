@@ -63,7 +63,10 @@ import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.core.location.rememberLocationPermissionRequest
 import org.onmyway.project.domain.repository.AreaRepository
+import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.VerificationRepository
 import org.onmyway.project.domain.service.LocationProvider
 
 fun LocalTime.formatAmPm(): String {
@@ -77,10 +80,16 @@ fun LocalTime.formatAmPm(): String {
 fun CreatePostRoute(
     postId: String? = null,
     onClose: () -> Unit,
+    onOpenVerification: () -> Unit = {},
     areaRepository: AreaRepository = koinInject(),
     commutePostRepository: CommutePostRepository = koinInject(),
     locationProvider: LocationProvider = koinInject(),
-    viewModel: CreatePostViewModel = viewModel { CreatePostViewModel(areaRepository, commutePostRepository, locationProvider, postId) },
+    authRepository: AuthRepository = koinInject(),
+    profileRepository: ProfileRepository = koinInject(),
+    verificationRepository: VerificationRepository = koinInject(),
+    viewModel: CreatePostViewModel = viewModel {
+        CreatePostViewModel(areaRepository, commutePostRepository, locationProvider, authRepository, profileRepository, verificationRepository, postId)
+    },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -89,6 +98,7 @@ fun CreatePostRoute(
             when (effect) {
                 CreatePostUiEffect.Close -> onClose()
                 CreatePostUiEffect.Published -> onClose()
+                CreatePostUiEffect.OpenVerification -> onOpenVerification()
             }
         }
     }
@@ -545,6 +555,15 @@ fun CreatePostScreen(
                         Text(text = "Cancel", color = colors.textMuted)
                     }
                 },
+            )
+        }
+
+        // Offer Gating Sheet
+        if (state.showOfferGatingSheet) {
+            OfferGatingSheet(
+                state = state,
+                onDismiss = { onIntent(CreatePostUiIntent.DismissOfferGating) },
+                onGoToVerification = { onIntent(CreatePostUiIntent.OpenVerificationClicked) },
             )
         }
 

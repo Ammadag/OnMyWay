@@ -17,14 +17,22 @@ import org.onmyway.project.domain.model.CommutePostType
 import org.onmyway.project.domain.model.CommuteSchedule
 import org.onmyway.project.domain.model.Place
 import org.onmyway.project.domain.model.PostVisibility
+import org.onmyway.project.domain.model.VerificationKind
+import org.onmyway.project.domain.model.VerificationStatus
 import org.onmyway.project.domain.repository.AreaRepository
+import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.VerificationRepository
 import org.onmyway.project.domain.service.LocationProvider
 
 class CreatePostViewModel(
     private val areaRepository: AreaRepository,
     private val commutePostRepository: CommutePostRepository,
     private val locationProvider: LocationProvider,
+    private val authRepository: AuthRepository? = null,
+    private val profileRepository: ProfileRepository? = null,
+    private val verificationRepository: VerificationRepository? = null,
     val editPostId: String? = null,
 ) : MviViewModel<CreatePostUiState, CreatePostUiIntent, CreatePostUiEffect>(
     CreatePostUiState(isEditing = editPostId != null)
@@ -41,6 +49,35 @@ class CreatePostViewModel(
         }
         viewModelScope.launch {
             areaRepository.refreshAreas()
+        }
+
+        if (verificationRepository != null && profileRepository != null && authRepository != null) {
+            viewModelScope.launch {
+                val me = authRepository.currentUserId()
+                if (me != null) {
+                    profileRepository.observeProfile(me).collectLatest { prof ->
+                        val verifs = verificationRepository.verifications.value
+                        val vehs = verificationRepository.vehicles.value
+                        updateGatingState(prof, verifs, vehs)
+                    }
+                }
+            }
+            viewModelScope.launch {
+                verificationRepository.verifications.collectLatest { verifs ->
+                    val me = authRepository.currentUserId()
+                    val prof = if (me != null) profileRepository.observeProfile(me).firstOrNull() else null
+                    val vehs = verificationRepository.vehicles.value
+                    updateGatingState(prof, verifs, vehs)
+                }
+            }
+            viewModelScope.launch {
+                verificationRepository.vehicles.collectLatest { vehs ->
+                    val me = authRepository.currentUserId()
+                    val prof = if (me != null) profileRepository.observeProfile(me).firstOrNull() else null
+                    val verifs = verificationRepository.verifications.value
+                    updateGatingState(prof, verifs, vehs)
+                }
+            }
         }
 
         if (editPostId != null) {
@@ -94,6 +131,34 @@ class CreatePostViewModel(
         }
     }
 
+    private fun updateGatingState(
+        profile: org.onmyway.project.domain.model.Profile?,
+        verifications: List<org.onmyway.project.domain.model.Verification>,
+        vehicles: List<org.onmyway.project.domain.model.Vehicle>
+    ) {
+        val cnicV = profile?.cnicStatus == VerificationStatus.APPROVED || verifications.any { it.kind == VerificationKind.CNIC && it.status == VerificationStatus.APPROVED }
+        val licenceV = profile?.licenceVerified == true || verifications.any { it.kind == VerificationKind.LICENCE && it.status == VerificationStatus.APPROVED }
+        val carV = profile?.canOfferRides == true || vehicles.any { it.isVerified } || verifications.any { it.kind == VerificationKind.VEHICLE && it.status == VerificationStatus.APPROVED }
+
+        val cnicRev = verifications.any { it.kind == VerificationKind.CNIC && (it.status == VerificationStatus.SUBMITTED || it.status == VerificationStatus.UNDER_REVIEW) }
+        val licenceRev = verifications.any { it.kind == VerificationKind.LICENCE && (it.status == VerificationStatus.SUBMITTED || it.status == VerificationStatus.UNDER_REVIEW) }
+        val carRev = verifications.any { it.kind == VerificationKind.VEHICLE && (it.status == VerificationStatus.SUBMITTED || it.status == VerificationStatus.UNDER_REVIEW) }
+
+        val canOff = cnicV && licenceV && carV
+
+        setState {
+            copy(
+                canOffer = canOff,
+                cnicVerified = cnicV,
+                licenceVerified = licenceV,
+                carVerified = carV,
+                cnicInReview = cnicRev,
+                licenceInReview = licenceRev,
+                carInReview = carRev,
+            )
+        }
+    }
+
     private fun updateFilteredAreas() {
         val query = currentState.areaQuery.trim()
         val filtered = if (query.isBlank()) {
@@ -111,8 +176,17 @@ class CreatePostViewModel(
         when (intent) {
             is CreatePostUiIntent.KindSelected -> {
                 if (!currentState.isEditing) {
-                    setState { copy(kind = intent.kind, errors = emptyMap()) }
+                    if (intent.kind == PostKind.Offer && !currentState.canOffer) {
+                        setState { copy(showOfferGatingSheet = true) }
+                    } else {
+                        setState { copy(kind = intent.kind, errors = emptyMap()) }
+                    }
                 }
+            }
+            CreatePostUiIntent.DismissOfferGating -> setState { copy(showOfferGatingSheet = false) }
+            CreatePostUiIntent.OpenVerificationClicked -> {
+                setState { copy(showOfferGatingSheet = false) }
+                sendEffect(CreatePostUiEffect.OpenVerification)
             }
             is CreatePostUiIntent.AreaPickerOpened -> {
                 setState { copy(areaPicker = intent.target, areaQuery = "") }
