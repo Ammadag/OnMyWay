@@ -11,6 +11,8 @@ data class ReviewQueueUiState(
     val isDeciding: Boolean = false,
     val showRejectInput: Boolean = false,
     val rejectReason: String = "",
+    /** Licence expiry typed by the reviewer, DD/MM/YYYY. */
+    val expiryInput: String = "",
     val message: String? = null,
     /** "Approve this?" question is open. */
     val confirmApprove: Boolean = false,
@@ -36,6 +38,8 @@ data class ReviewDetailUi(
     val facts: List<Pair<String, String>>,
     val checklist: List<String>,
     val documents: List<ReviewDocumentUi>,
+    /** Driving licence: the reviewer must enter the expiry date to approve. */
+    val needsExpiry: Boolean = false,
 )
 
 data class ReviewDocumentUi(

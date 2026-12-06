@@ -2,6 +2,7 @@ package org.onmyway.project.feature.review.presentation
 
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -42,7 +43,20 @@ class ReviewQueueViewModel(
             ReviewQueueUiIntent.Refresh -> if (!currentState.notAllowed) viewModelScope.launch { load() }
             is ReviewQueueUiIntent.ItemClicked -> open(intent.id)
             ReviewQueueUiIntent.CloseDetail -> closeDetail()
-            ReviewQueueUiIntent.ApproveClicked -> setState { copy(confirmApprove = true) }
+            ReviewQueueUiIntent.ApproveClicked -> {
+                val d = currentState.detail
+                if (d != null && d.needsExpiry && parseExpiry(currentState.expiryInput) == null) {
+                    setState {
+                        copy(dialog = errorDialog(
+                            "Enter the expiry date printed on the licence as DD/MM/YYYY. It must be in the future.",
+                            title = "Expiry date needed",
+                        ))
+                    }
+                } else {
+                    setState { copy(confirmApprove = true) }
+                }
+            }
+            is ReviewQueueUiIntent.ExpiryChanged -> setState { copy(expiryInput = intent.text.filter { it.isDigit() || it == '/' }.take(10)) }
             ReviewQueueUiIntent.ConfirmApprove -> decide(approve = true)
             ReviewQueueUiIntent.CancelApprove -> if (!currentState.isDeciding) setState { copy(confirmApprove = false) }
             ReviewQueueUiIntent.DialogDismissed -> setState { copy(dialog = null) }
@@ -77,6 +91,7 @@ class ReviewQueueViewModel(
                 detail = item.toDetail(now, labels),
                 showRejectInput = false,
                 rejectReason = "",
+                expiryInput = "",
             )
         }
         item.documentPaths.forEachIndexed { index, path ->
@@ -100,7 +115,7 @@ class ReviewQueueViewModel(
     }
 
     private fun closeDetail() {
-        setState { copy(detail = null, showRejectInput = false, rejectReason = "") }
+        setState { copy(detail = null, showRejectInput = false, rejectReason = "", expiryInput = "") }
     }
 
     private fun decide(approve: Boolean) {
@@ -113,7 +128,11 @@ class ReviewQueueViewModel(
         }
         setState { copy(isDeciding = true) }
         viewModelScope.launch {
-            val res = if (approve) reviewRepository.approve(d.id) else reviewRepository.reject(d.id, reason)
+            val res = if (approve) {
+                reviewRepository.approve(d.id, if (d.needsExpiry) parseExpiry(currentState.expiryInput) else null)
+            } else {
+                reviewRepository.reject(d.id, reason)
+            }
             when (res) {
                 is AppResult.Success -> {
                     removeItem(d.id)
@@ -190,7 +209,21 @@ class ReviewQueueViewModel(
             facts = facts,
             checklist = checklist(kind),
             documents = labels.map { ReviewDocumentUi(label = it, url = null) },
+            needsExpiry = kind == VerificationKind.LICENCE,
         )
+    }
+
+    /** DD/MM/YYYY, strictly after today; null when invalid. */
+    internal fun parseExpiry(text: String): LocalDate? {
+        val parts = text.trim().split("/")
+        if (parts.size != 3) return null
+        val day = parts[0].toIntOrNull() ?: return null
+        val month = parts[1].toIntOrNull() ?: return null
+        val year = parts[2].toIntOrNull() ?: return null
+        if (year < 2000 || month !in 1..12 || day !in 1..31) return null
+        val date = runCatching { LocalDate(year, month, day) }.getOrNull() ?: return null
+        val today = clock.now().toLocalDateTime(TimeZone.of("Asia/Karachi")).date
+        return date.takeIf { it > today }
     }
 
     private fun formatWhen(at: Instant, now: Instant): String =

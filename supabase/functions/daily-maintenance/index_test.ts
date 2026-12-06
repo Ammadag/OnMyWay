@@ -1,0 +1,95 @@
+// Run: DAILY_MAINTENANCE_NO_SERVE=1 deno test --allow-env supabase/functions/daily-maintenance/
+function assertEquals(actual: unknown, expected: unknown) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`expected ${e}\n     got ${a}`);
+}
+
+Deno.env.set("DAILY_MAINTENANCE_NO_SERVE", "1");
+const mod = await import("./index.ts");
+
+Deno.test("chunk splits into batches", () => {
+  assertEquals(mod.chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+});
+
+Deno.test("only verifications with every file deleted are cleared", () => {
+  const rows = [
+    { verification_id: "v1", path: "a" },
+    { verification_id: "v1", path: "b" },
+    { verification_id: "v2", path: "c" },
+    { verification_id: null, path: "orphan" },
+  ];
+  assertEquals(mod.fullyDeleted(rows, new Set(["a", "c", "orphan"])), ["v2"]);
+  assertEquals(mod.fullyDeleted(rows, new Set(["a", "b", "c"])), ["v1", "v2"]);
+});
+
+Deno.test("rejects a missing or wrong secret", async () => {
+  Deno.env.set("CRON_SECRET", "s3cret");
+  const res = await mod.handler(new Request("http://x", { method: "POST", headers: { "x-cron-secret": "nope" } }));
+  assertEquals(res.status, 401);
+  const res2 = await mod.handler(new Request("http://x", { method: "GET" }));
+  assertEquals(res2.status, 405);
+});
+
+Deno.test("runs expiry, deletes due files in batches and clears fully deleted rows", async () => {
+  Deno.env.set("CRON_SECRET", "s3cret");
+  Deno.env.set("SUPABASE_URL", "https://proj.supabase.co");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_test");
+
+  const due = [
+    { verification_id: "v1", path: "u1/cnic/a.jpg" },
+    { verification_id: "v1", path: "u1/cnic/b.jpg" },
+    { verification_id: null, path: "u2/licence/old.jpg" },
+  ];
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ url, method: init?.method ?? "GET", body });
+    const reply = (v: unknown) => Promise.resolve(new Response(JSON.stringify(v), { status: 200 }));
+    if (url.endsWith("/rpc/run_verification_expiry")) return reply({ reminded: 1, expired: 0 });
+    if (url.endsWith("/rpc/verification_docs_due")) return reply(due);
+    if (url.endsWith("/storage/v1/object/verification-docs")) return reply([]);
+    if (url.endsWith("/rpc/mark_verification_docs_deleted")) return reply(1);
+    return Promise.resolve(new Response("not found", { status: 404 }));
+  }) as typeof fetch;
+
+  try {
+    const res = await mod.handler(new Request("http://x", { method: "POST", headers: { "x-cron-secret": "s3cret" } }));
+    assertEquals(res.status, 200);
+    assertEquals(await res.json(), {
+      expiry: { reminded: 1, expired: 0 },
+      files_deleted: 3,
+      verifications_cleared: 1,
+      failed_batches: 0,
+    });
+    const del = calls.find((c) => c.method === "DELETE")!;
+    assertEquals(del.body, { prefixes: ["u1/cnic/a.jpg", "u1/cnic/b.jpg", "u2/licence/old.jpg"] });
+    const mark = calls.find((c) => c.url.endsWith("mark_verification_docs_deleted"))!;
+    assertEquals(mark.body, { p_ids: ["v1"] });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+Deno.test("a failed storage batch keeps the rows so the next run retries", async () => {
+  Deno.env.set("CRON_SECRET", "s3cret");
+  const realFetch = globalThis.fetch;
+  let marked = false;
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = String(input);
+    const reply = (v: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(v), { status }));
+    if (url.endsWith("/rpc/run_verification_expiry")) return reply({ reminded: 0, expired: 0 });
+    if (url.endsWith("/rpc/verification_docs_due")) return reply([{ verification_id: "v9", path: "p" }]);
+    if (url.includes("/storage/")) return reply({ error: "boom" }, 500);
+    if (url.endsWith("/rpc/mark_verification_docs_deleted")) { marked = true; return reply(1); }
+    return reply({}, 404);
+  }) as typeof fetch;
+  try {
+    const res = await mod.handler(new Request("http://x", { method: "POST", headers: { "x-cron-secret": "s3cret" } }));
+    const body = await res.json();
+    assertEquals([res.status, body.failed_batches, body.verifications_cleared, marked], [200, 1, 0, false]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

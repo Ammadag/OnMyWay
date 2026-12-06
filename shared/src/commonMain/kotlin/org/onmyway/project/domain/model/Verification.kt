@@ -15,6 +15,8 @@ data class Verification(
     val rejectionReason: String? = null,
     val submittedAt: Instant? = null,
     val reviewedAt: Instant? = null,
+    /** Driving licence: the expiry date recorded at review. */
+    val expiresOn: kotlinx.datetime.LocalDate? = null,
 )
 
 data class Vehicle(

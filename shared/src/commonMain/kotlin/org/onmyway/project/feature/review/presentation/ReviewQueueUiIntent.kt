@@ -12,6 +12,7 @@ sealed interface ReviewQueueUiIntent {
     data object RejectClicked : ReviewQueueUiIntent
     data object CancelReject : ReviewQueueUiIntent
     data class ReasonChanged(val text: String) : ReviewQueueUiIntent
+    data class ExpiryChanged(val text: String) : ReviewQueueUiIntent
     data object ConfirmReject : ReviewQueueUiIntent
     data object MessageShown : ReviewQueueUiIntent
 }

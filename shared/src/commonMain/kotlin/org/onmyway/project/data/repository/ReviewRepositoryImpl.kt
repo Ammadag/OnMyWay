@@ -2,6 +2,7 @@ package org.onmyway.project.data.repository
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
 import org.onmyway.project.core.common.AppError
 import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.network.NetworkMonitor
@@ -33,8 +34,8 @@ class ReviewRepositoryImpl(
         remote.signedUrl(path)
     }
 
-    override suspend fun approve(id: String): AppResult<Unit> = online {
-        remote.decide(id, approve = true, reason = null)
+    override suspend fun approve(id: String, expiresOn: LocalDate?): AppResult<Unit> = online {
+        remote.decide(id, approve = true, reason = null, expiresOn = expiresOn?.toString())
     }
 
     override suspend fun reject(id: String, reason: String): AppResult<Unit> {

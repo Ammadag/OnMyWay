@@ -15,6 +15,7 @@ data class UserVerificationDto(
     @SerialName("rejection_reason") val rejectionReason: String? = null,
     @SerialName("submitted_at") val submittedAt: Instant? = null,
     @SerialName("reviewed_at") val reviewedAt: Instant? = null,
+    @SerialName("expires_on") val expiresOn: kotlinx.datetime.LocalDate? = null,
     @SerialName("created_at") val createdAt: Instant,
 )
 

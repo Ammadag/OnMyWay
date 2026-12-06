@@ -30,6 +30,8 @@ select 'short names: ' || string_agg(public.short_name(display_name), ', ' order
 \set A '''33333333-3333-3333-3333-333333333333'''
 \set X '''44444444-4444-4444-4444-444444444444'''
 \set POST '''aaaaaaaa-0000-0000-0000-000000000001'''
+-- Migration 16: only fully verified members can offer rides. H drives in these scenarios.
+update public.profiles set cnic_verified = true, licence_verified = true, has_verified_vehicle = true where id = '11111111-1111-1111-1111-111111111111';
 
 select _t('H creates offer', :H, $q$ select public.upsert_my_commute_post('{"id":"aaaaaaaa-0000-0000-0000-000000000001","post_type":"ride_offer","pickup_title":"Jinnah Garden Phase 1","pickup_lat":33.58812,"pickup_lng":73.16503,"dropoff_title":"Blue Area","dropoff_lat":33.71012,"dropoff_lng":73.06027,"departure_from":"08:00","departure_to":"08:15","commute_days":31,"offer":{"total_seats":3,"fuel_share_suggestion_pkr":300,"ac_available":true}}'::jsonb)::text $q$);
 select _t('H reads own post', :H, $q$ select string_agg(pickup_title||' v'||version||' geog '||(pickup_geog is not null), ',') from public.commute_posts $q$);

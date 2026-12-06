@@ -30,6 +30,8 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 13 | `…_13_read_receipts.sql` | `my_chat_rooms` returns `other_last_read_at` (read ticks) |
 | 14 | `…_14_verification_review.sql` | `reviewers`, `is_reviewer`, `review_queue`, `review_decide`, reviewer access to `verification-docs`, verification notifications |
 | 15 | `…_15_reviewer_self_review.sql` | `reviewers.can_review_own` (lets a reviewer decide their own items; owner testing only) |
+| 16 | `…_16_offer_requires_verification.sql` | active ride offers need CNIC + licence + verified car (`offer_requires_verification`, 403); offers pause when verification is lost |
+| 17 | `…_17_expiry_and_retention.sql` | licence `expires_on` (required to approve a licence), 14-day reminder, expiry, document retention helpers for `daily-maintenance` |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -141,9 +143,18 @@ Change events (respecting security rules) are published for `chat_messages`, `ch
 - Secrets: `FCM_SERVICE_ACCOUNT` (service-account JSON), `PUSH_WEBHOOK_SECRET` (random string, same as the webhook header).
 - Tests: `SEND_PUSH_NO_SERVE=1 deno test --allow-env supabase/functions/send-push/`.
 
+### Daily maintenance (migration 17 + Edge Function `daily-maintenance`)
+
+- Once a day a **Cron job** (Integrations → Cron, type "Supabase Edge Function", header `x-cron-secret`) calls
+  `functions/daily-maintenance`. It sends licence reminders 14 days before expiry, marks lapsed licences `expired`
+  (flag off, offers pause), and deletes verification photos 30 days after the decision plus orphaned files older
+  than 30 days, through the Storage API.
+- Secret: `CRON_SECRET`. Deploy with **Verify JWT off**.
+- Tests: `DAILY_MAINTENANCE_NO_SERVE=1 deno test --allow-env supabase/functions/daily-maintenance/`.
+
 ## 4. Not done yet
-- Expiring old posts (a scheduled job), notifications table and push sending (Edge Function), Google Routes proxy (Edge Function), route groups, account deletion, an admin/reviewer app.
-- Requiring a verified licence before someone can publish a ride offer is **not enforced yet** (so you can test freely). Add it later in `upsert_my_commute_post`.
+- Expiring old posts, Google Routes proxy (Edge Function), route groups, account deletion.
+- Phone verification codes (WhatsApp sender not set up yet).
 
 ## 5. Local test
 `tests/` runs every migration on a plain Postgres 16 and plays through a scenario with four members (posting, feed, seat approval, chat, blocks, ratings, verification, storage). It uses small stand-ins for Supabase's `auth`/`storage` and for PostGIS distance, so it checks the logic and the security rules, not PostGIS itself.

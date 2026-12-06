@@ -40,6 +40,6 @@ select _t('14: H cannot insert notifications (expect denied)', :H, $q$ insert in
 
 -- Migration 15: self-review exemption
 update public.reviewers set can_review_own = true where user_id = '33333333-3333-3333-3333-333333333333';
-select _t('15: A with exemption approves own licence', :A, $q$ select public.review_decide(id, true) from public.review_queue() where kind = 'licence' $q$);
+select _t('15: A with exemption approves own licence', :A, $q$ select public.review_decide(id, true, null, current_date + 365) from public.review_queue() where kind = 'licence' $q$);
 select _t('15: A licence verified', :A, $q$ select licence_verified::text from public.profiles where id = auth.uid() $q$);
 select _t('15: S cannot set the exemption (expect denied)', :S, $q$ update public.reviewers set can_review_own = true returning 'x' $q$);

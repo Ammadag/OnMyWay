@@ -36,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -161,6 +163,7 @@ fun ReviewQueueScreen(
                 isDeciding = state.isDeciding,
                 showRejectInput = state.showRejectInput,
                 rejectReason = state.rejectReason,
+                expiryInput = state.expiryInput,
                 onIntent = onIntent,
             )
         }
@@ -170,7 +173,11 @@ fun ReviewQueueScreen(
             OmwDialog(
                 tone = DialogTone.Confirm,
                 title = "Approve ${detail.title}?",
-                message = "${detail.memberName} will be marked as verified and notified.",
+                message = if (detail.needsExpiry) {
+                    "${detail.memberName} will be marked as verified until ${state.expiryInput} and notified."
+                } else {
+                    "${detail.memberName} will be marked as verified and notified."
+                },
                 confirmText = "Approve",
                 dismissText = "Cancel",
                 busy = state.isDeciding,
@@ -224,6 +231,7 @@ private fun ReviewDetailSheet(
     isDeciding: Boolean,
     showRejectInput: Boolean,
     rejectReason: String,
+    expiryInput: String,
     onIntent: (ReviewQueueUiIntent) -> Unit,
 ) {
     val colors = OmwTheme.colors
@@ -305,6 +313,26 @@ private fun ReviewDetailSheet(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            if (!showRejectInput && detail.needsExpiry) {
+                Text(text = "Licence expiry date", style = type.labelStrong, color = colors.text)
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = expiryInput,
+                    onValueChange = { onIntent(ReviewQueueUiIntent.ExpiryChanged(it)) },
+                    placeholder = { Text("DD/MM/YYYY") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "As printed on the licence. The member is reminded 14 days before it expires.",
+                    style = type.caption,
+                    color = colors.textMuted,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             if (!showRejectInput) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

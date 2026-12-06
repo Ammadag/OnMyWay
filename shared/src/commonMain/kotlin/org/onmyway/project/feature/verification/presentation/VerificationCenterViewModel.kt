@@ -77,10 +77,10 @@ class VerificationCenterViewModel(
     }
 
     private fun mapSubtitle(v: Verification?): String? = when (v?.status) {
-        VerificationStatus.APPROVED -> "Verified"
+        VerificationStatus.APPROVED -> v.expiresOn?.let { "Verified · expires ${it.day} ${it.month.name.lowercase().replaceFirstChar { c -> c.uppercase() }.take(3)} ${it.year}" } ?: "Verified"
         VerificationStatus.SUBMITTED, VerificationStatus.UNDER_REVIEW -> "Under review"
         VerificationStatus.REJECTED -> "Rejected: ${v.rejectionReason ?: "Check requirements and resubmit"}"
-        VerificationStatus.EXPIRED -> "Expired"
+        VerificationStatus.EXPIRED -> "Expired. Upload the renewed one"
         VerificationStatus.DRAFT -> "Draft saved"
         else -> null
     }

@@ -56,6 +56,7 @@ class VerificationRepositoryImpl(
                     rejectionReason = dto.rejectionReason,
                     submittedAt = dto.submittedAt,
                     reviewedAt = dto.reviewedAt,
+                    expiresOn = dto.expiresOn,
                 )
             }
             _verifications.value = mappedVs
@@ -121,7 +122,8 @@ class VerificationRepositoryImpl(
                 it.kind == kind && (kind != VerificationKind.VEHICLE || it.vehicleId == vehicleId)
             }
             val editable = existing == null ||
-                existing.status == VerificationStatus.DRAFT || existing.status == VerificationStatus.REJECTED
+                existing.status == VerificationStatus.DRAFT || existing.status == VerificationStatus.REJECTED ||
+                existing.status == VerificationStatus.EXPIRED
             if (!editable) {
                 return AppResult.Error(AppError.Validation(mapOf("verification" to "This is already submitted.")))
             }

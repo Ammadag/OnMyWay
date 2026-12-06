@@ -33,7 +33,7 @@ interface ReviewRemoteDataSource {
     suspend fun isReviewer(): Boolean
     suspend fun queue(): List<ReviewItemDto>
     suspend fun signedUrl(path: String): String
-    suspend fun decide(id: String, approve: Boolean, reason: String?)
+    suspend fun decide(id: String, approve: Boolean, reason: String?, expiresOn: String? = null)
 }
 
 class SupabaseReviewRemoteDataSource(
@@ -49,11 +49,12 @@ class SupabaseReviewRemoteDataSource(
     override suspend fun signedUrl(path: String): String =
         supabase.storage.from("verification-docs").createSignedUrl(path, 10.minutes)
 
-    override suspend fun decide(id: String, approve: Boolean, reason: String?) {
+    override suspend fun decide(id: String, approve: Boolean, reason: String?, expiresOn: String?) {
         val params = buildJsonObject {
             put("p_id", id)
             put("p_approve", approve)
             put("p_reason", reason)
+            put("p_expires_on", expiresOn)
         }
         supabase.postgrest.rpc("review_decide", params)
     }
