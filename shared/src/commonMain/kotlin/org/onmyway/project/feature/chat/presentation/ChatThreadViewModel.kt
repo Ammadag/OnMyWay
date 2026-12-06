@@ -19,6 +19,7 @@ import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
+import org.onmyway.project.domain.service.PushTokenProvider
 
 class ChatThreadViewModel(
     val roomId: String,
@@ -26,12 +27,15 @@ class ChatThreadViewModel(
     private val bookingRepository: BookingRepository,
     private val seatRequestRepository: SeatRequestRepository,
     private val authRepository: AuthRepository,
+    private val pushTokenProvider: PushTokenProvider,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<ChatThreadUiState, ChatThreadUiIntent, ChatThreadUiEffect>(ChatThreadUiState()) {
 
     private var currentMessages: List<ChatMessage> = emptyList()
 
     init {
+        pushTokenProvider.clearNotification(roomId)
+
         viewModelScope.launch {
             // The room may not be cached yet (e.g. opened from a notification), so load it too.
             launch { chatRepository.refreshRooms() }
@@ -83,6 +87,7 @@ class ChatThreadViewModel(
                                 SyncStatus.PENDING -> " · Sending…"
                                 SyncStatus.FAILED -> " · Not sent – tap to retry"
                                 SyncStatus.CONFLICT -> " · Not sent – tap to retry"
+                                SyncStatus.BLOCKED -> " · You can't message this member"
                                 SyncStatus.SYNCED -> ""
                             }
                         } else ""
@@ -111,6 +116,7 @@ class ChatThreadViewModel(
                         copy(
                             header = headerUi,
                             items = listOf(systemItem) + messageItems,
+                            isLoading = false,
                         )
                     }
                 }

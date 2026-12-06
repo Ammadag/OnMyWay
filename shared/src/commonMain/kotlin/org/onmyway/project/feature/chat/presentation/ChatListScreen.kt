@@ -112,7 +112,14 @@ fun ChatListScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (state.rooms.isNotEmpty()) {
+            if (state.isLoading && state.rooms.isEmpty()) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(color = colors.ink)
+                }
+            } else if (state.rooms.isNotEmpty()) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

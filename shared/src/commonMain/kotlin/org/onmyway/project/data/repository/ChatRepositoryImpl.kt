@@ -57,10 +57,22 @@ class ChatRepositoryImpl(
 
     override suspend fun refreshRooms(): AppResult<Unit> = try {
         val dtos = remote.myRooms()
-        val entities = dtos.map { it.toEntity() }
-        if (entities.isNotEmpty()) {
-            chatDao.upsertRooms(entities)
-            chatDao.deleteRoomsNotIn(entities.map { it.id })
+        val incomingEntities = dtos.map { it.toEntity() }
+        if (incomingEntities.isNotEmpty()) {
+            val localRooms = chatDao.getRooms().associateBy { it.id }
+            val mergedEntities = incomingEntities.map { incoming ->
+                val local = localRooms[incoming.id]
+                val localRead = local?.myLastReadAt
+                val incomingRead = incoming.myLastReadAt
+                // If local read is newer, keep it and keep unreadCount = 0
+                if (localRead != null && (incomingRead == null || localRead > incomingRead)) {
+                    incoming.copy(myLastReadAt = localRead, unreadCount = 0)
+                } else {
+                    incoming
+                }
+            }
+            chatDao.upsertRooms(mergedEntities)
+            chatDao.deleteRoomsNotIn(mergedEntities.map { it.id })
         } else {
             chatDao.deleteAllRooms()
         }
@@ -103,7 +115,8 @@ class ChatRepositoryImpl(
 
         chatDao.upsertMessages(listOf(entity))
         chatDao.updateRoomPreview(roomId, trimmed, me, now)
-        outboxWriter.enqueue(OutboxOperation.SEND_CHAT_MESSAGE, SyncEntityType.CHAT_MESSAGE, msgId, "{}")
+        val payload = buildJsonObject { put("room_id", roomId) }.toString()
+        outboxWriter.enqueue(OutboxOperation.SEND_CHAT_MESSAGE, SyncEntityType.CHAT_MESSAGE, msgId, payload)
         syncScheduler.requestImmediate()
 
         return AppResult.Success(msgId)

@@ -43,7 +43,7 @@ class ChatListViewModel(
                         unread = room.unreadCount,
                     )
                 }
-                setState { copy(rooms = mapped) }
+                setState { copy(rooms = mapped, isLoading = false) }
             }
         }
 

@@ -60,6 +60,7 @@ import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
+import org.onmyway.project.domain.service.PushTokenProvider
 
 @Composable
 fun ChatThreadRoute(
@@ -71,8 +72,9 @@ fun ChatThreadRoute(
     bookingRepository: BookingRepository = koinInject(),
     seatRequestRepository: SeatRequestRepository = koinInject(),
     authRepository: AuthRepository = koinInject(),
+    pushTokenProvider: PushTokenProvider = koinInject(),
     viewModel: ChatThreadViewModel = viewModel {
-        ChatThreadViewModel(roomId, chatRepository, bookingRepository, seatRequestRepository, authRepository)
+        ChatThreadViewModel(roomId, chatRepository, bookingRepository, seatRequestRepository, authRepository, pushTokenProvider)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,9 +93,16 @@ fun ChatThreadRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                delay(CHAT_THREAD_POLL_MS)
-                viewModel.onIntent(ChatThreadUiIntent.Poll)
+            try {
+                CurrentChatRoomTracker.currentRoomId.value = roomId
+                while (true) {
+                    delay(CHAT_THREAD_POLL_MS)
+                    viewModel.onIntent(ChatThreadUiIntent.Poll)
+                }
+            } finally {
+                if (CurrentChatRoomTracker.currentRoomId.value == roomId) {
+                    CurrentChatRoomTracker.currentRoomId.value = null
+                }
             }
         }
     }
@@ -114,11 +123,22 @@ fun ChatThreadScreen(
     val type = OmwTheme.type
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    val isFirstLoad = remember { androidx.compose.runtime.mutableStateOf(true) }
 
     // Keep the newest message in view when one is sent or received.
     val lastItemKey = (state.items.lastOrNull() as? ChatItemUi.Message)?.id
     LaunchedEffect(state.items.size, lastItemKey) {
-        if (state.items.isNotEmpty()) listState.animateScrollToItem(state.items.lastIndex)
+        if (state.items.isNotEmpty()) {
+            if (isFirstLoad.value) {
+                listState.scrollToItem(state.items.lastIndex)
+                isFirstLoad.value = false
+            } else {
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                if (lastVisible >= state.items.lastIndex - 2) {
+                    listState.animateScrollToItem(state.items.lastIndex)
+                }
+            }
+        }
     }
 
     LaunchedEffect(state.message) {
@@ -173,12 +193,7 @@ fun ChatThreadScreen(
                         }
                     }
 
-                    IconCircleButton(
-                        icon = OmwIcons.Shield,
-                        contentDescription = "Report or block",
-                        onClick = { onIntent(ChatThreadUiIntent.ReportClicked) },
-                        onDark = true,
-                    )
+                    // TODO(Batch 2): Un-hide Report/Block button here when ready
                 }
 
                 if (header != null) {
@@ -217,7 +232,13 @@ fun ChatThreadScreen(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (state.items.isEmpty()) {
+                if (state.isLoading && state.items.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.CircularProgressIndicator(color = colors.ink)
+                        }
+                    }
+                } else if (state.items.isEmpty()) {
                     item {
                         Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                             PrivacyNote(text = "Say hello to start planning your commute.")

@@ -18,6 +18,7 @@ sealed interface ExecutionResult {
 
 interface RemoteOperationExecutor {
     val entityType: SyncEntityType
+    fun extractGroupId(item: SyncOutboxEntity): String? = null
     suspend fun execute(item: SyncOutboxEntity): ExecutionResult
     suspend fun onResult(item: SyncOutboxEntity, result: ExecutionResult, stillHasPendingWork: Boolean)
 }
@@ -34,6 +35,10 @@ class OutboxProcessor(
 
     suspend fun recoverAfterRestart() = runLock.withLock { dao.resetInFlight() }
 
+    suspend fun retryAllRetryableNow(type: SyncEntityType) = runLock.withLock {
+        dao.retryAllRetryableNow(type, clock.now())
+    }
+
     suspend fun processDue(batchSize: Int = 20): Int = runLock.withLock { processDueLocked(batchSize) }
 
     private suspend fun processDueLocked(batchSize: Int): Int {
@@ -45,14 +50,18 @@ class OutboxProcessor(
 
         var processedCount = 0
         val failedEntityIds = mutableSetOf<Pair<SyncEntityType, String>>()
+        val failedGroupIds = mutableSetOf<Pair<SyncEntityType, String>>()
 
         for (item in dueItems) {
             val entityKey = Pair(item.entityType, item.entityId)
-            if (failedEntityIds.contains(entityKey)) continue
+            val executor = executors.find { it.entityType == item.entityType }
+            val groupId = executor?.extractGroupId(item)
+            val groupKey = groupId?.let { Pair(item.entityType, it) }
+
+            if (failedEntityIds.contains(entityKey) || (groupKey != null && failedGroupIds.contains(groupKey))) continue
 
             dao.update(item.copy(status = OutboxStatus.IN_FLIGHT, updatedAt = clock.now()))
 
-            val executor = executors.find { it.entityType == item.entityType }
             if (executor == null) {
                 val failedItem = item.copy(
                     status = OutboxStatus.FAILED_PERMANENT,
@@ -86,7 +95,7 @@ class OutboxProcessor(
                         dao.update(permFailed)
                         executor.onResult(item, ExecutionResult.PermanentFailure(result.message), true)
                     } else {
-                        val delaySec = retryPolicy.nextDelaySeconds(newAttempt)
+                        val delaySec = retryPolicy.nextDelaySeconds(newAttempt, item.entityType)
                         val retryable = item.copy(
                             status = OutboxStatus.FAILED_RETRYABLE,
                             attemptCount = newAttempt,
@@ -98,6 +107,7 @@ class OutboxProcessor(
                         executor.onResult(item, result, true)
                     }
                     failedEntityIds.add(entityKey)
+                    groupKey?.let { failedGroupIds.add(it) }
                     processedCount++
                 }
                 is ExecutionResult.PermanentFailure -> {
@@ -109,6 +119,7 @@ class OutboxProcessor(
                     dao.update(permFailed)
                     executor.onResult(item, result, true)
                     failedEntityIds.add(entityKey)
+                    groupKey?.let { failedGroupIds.add(it) }
                     processedCount++
                 }
                 ExecutionResult.Conflict -> {
@@ -120,6 +131,7 @@ class OutboxProcessor(
                     dao.update(conflictItem)
                     executor.onResult(item, ExecutionResult.Conflict, true)
                     failedEntityIds.add(entityKey)
+                    groupKey?.let { failedGroupIds.add(it) }
                     processedCount++
                 }
             }

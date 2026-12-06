@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 import org.onmyway.project.core.network.NetworkMonitor
@@ -67,14 +70,26 @@ class RealtimeCoordinator(
                                 channel.status.collect { Logger.withTag("Realtime").i { "channel status: $it" } }
                             }
 
-                            val chatJob = launch {
-                                chatFlow.onEach { logEvent("chat_messages", it) }.debounce(500.milliseconds).collect { action ->
+                            val pendingChatRooms = MutableStateFlow<Set<String>>(emptySet())
+
+                            val chatCollectJob = launch {
+                                chatFlow.onEach { logEvent("chat_messages", it) }.collect { action ->
+                                    val roomId = (action as? PostgresAction.Insert)?.record?.get("room_id")?.jsonPrimitive?.content
+                                    if (roomId != null) {
+                                        pendingChatRooms.update { it + roomId }
+                                    } else {
+                                        // dummy string just to trigger rooms refresh
+                                        pendingChatRooms.update { it + "" }
+                                    }
+                                }
+                            }
+
+                            val chatRefreshJob = launch {
+                                pendingChatRooms.filter { it.isNotEmpty() }.debounce(500.milliseconds).collect { rooms ->
+                                    pendingChatRooms.value = emptySet()
                                     runCatching {
                                         chatRepository.refreshRooms()
-                                        val roomId = (action as? PostgresAction.Insert)?.record?.get("room_id")?.jsonPrimitive?.content
-                                        if (roomId != null) {
-                                            chatRepository.refreshMessages(roomId)
-                                        }
+                                        rooms.filter { it.isNotEmpty() }.forEach { chatRepository.refreshMessages(it) }
                                     }
                                 }
                             }
@@ -116,7 +131,7 @@ class RealtimeCoordinator(
                                 }
                             }
 
-                            joinAll(statusJob, chatJob, membersJob, requestsJob, bookingsJob, networkJob)
+                            joinAll(statusJob, chatCollectJob, chatRefreshJob, membersJob, requestsJob, bookingsJob, networkJob)
                         } catch (e: Throwable) {
                             if (e is CancellationException) throw e
                             Logger.w(e) { "Realtime failed for user $userId" }

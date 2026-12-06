@@ -7,4 +7,6 @@ interface PushTokenProvider {
 
     /** The current token, or null when push is not available on this device or not configured. */
     suspend fun currentToken(): String?
+
+    fun clearNotification(tag: String) {}
 }

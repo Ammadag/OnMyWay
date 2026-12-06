@@ -17,6 +17,9 @@ interface ChatDao {
     @Query("SELECT * FROM chat_rooms WHERE id = :id")
     fun observeRoom(id: String): Flow<ChatRoomEntity?>
 
+    @Query("SELECT * FROM chat_rooms")
+    suspend fun getRooms(): List<ChatRoomEntity>
+
     @Query("SELECT COALESCE(SUM(unreadCount), 0) FROM chat_rooms")
     fun observeUnreadTotal(): Flow<Int>
 

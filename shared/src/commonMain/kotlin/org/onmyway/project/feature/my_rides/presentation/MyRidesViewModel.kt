@@ -103,6 +103,7 @@ class MyRidesViewModel(
                 SyncStatus.PENDING -> PostSyncUi.Pending
                 SyncStatus.FAILED -> PostSyncUi.Failed
                 SyncStatus.CONFLICT -> PostSyncUi.Conflict
+                SyncStatus.BLOCKED -> PostSyncUi.Failed
             }
 
             MyPostUi(

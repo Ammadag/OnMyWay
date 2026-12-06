@@ -7,6 +7,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.onmyway.project.core.common.AppError
 
+expect fun is24HourFormat(): Boolean
+
 fun LocalTime.formatAmPm(): String {
     val hour12 = when (val h = hour % 12) {
         0 -> 12
@@ -87,9 +89,7 @@ fun formatChatTime(at: Instant, now: Instant, tz: TimeZone = TimeZone.currentSys
 
     return when {
         daysDiff == 0L -> {
-            val h = atLocal.hour.toString().padStart(2, '0')
-            val m = atLocal.minute.toString().padStart(2, '0')
-            "$h:$m"
+            if (is24HourFormat()) atLocal.time.formatClock() else atLocal.time.formatAmPm()
         }
         daysDiff == 1L -> "Yesterday"
         daysDiff in 2..6 -> atLocal.dayOfWeek.shortName()

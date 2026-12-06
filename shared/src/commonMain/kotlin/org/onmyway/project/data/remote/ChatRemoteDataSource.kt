@@ -24,6 +24,7 @@ data class ChatRoomDto(
     @SerialName("last_message_sender_id") val lastMessageSenderId: String? = null,
     @SerialName("last_message_at") val lastMessageAt: Instant? = null,
     @SerialName("my_last_read_at") val myLastReadAt: Instant? = null,
+    @SerialName("other_last_read_at") val otherLastReadAt: Instant? = null,
     @SerialName("unread_count") val unreadCount: Int = 0,
     @SerialName("created_at") val createdAt: Instant,
 )

@@ -38,7 +38,14 @@ class SyncCoordinator(
             }
 
             networkMonitor.isOnline.onEach { isOnline ->
-                if (isOnline) requestSync()
+                if (isOnline) {
+                    try {
+                        processor.retryAllRetryableNow(SyncEntityType.CHAT_MESSAGE)
+                    } catch (e: Throwable) {
+                        Logger.e(e) { "Error advancing chat message outbox" }
+                    }
+                    requestSync()
+                }
             }.launchIn(scope)
 
             authRepository.session.onEach { session ->

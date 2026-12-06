@@ -21,4 +21,8 @@ class AndroidPushTokenProvider(
                 .addOnFailureListener { if (cont.isActive) cont.resume(null) }
         }
     }
+
+    override fun clearNotification(tag: String) {
+        androidx.core.app.NotificationManagerCompat.from(context).cancel(tag, 0)
+    }
 }

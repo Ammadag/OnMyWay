@@ -21,3 +21,5 @@ iosApp/Configuration/Secrets.xcconfig
 
 # Firebase config for the Android app (download from Firebase console → Project settings)
 androidApp/google-services.json
+# Firebase config for the iOS app
+iosApp/iosApp/GoogleService-Info.plist

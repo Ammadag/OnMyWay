@@ -18,6 +18,27 @@
   Sender appears by short name only.
 - Secrets live only in Supabase: `FCM_SERVICE_ACCOUNT`, `PUSH_WEBHOOK_SECRET`. The Edge Function is deployed with JWT verification off.
 
+## iOS: prepare now, switch on after buying the Apple Developer Program
+Bundle id: `org.onmyway.project.OnMyWay`. The server (migration 12 + `send-push`) already supports iOS: FCM delivers to iPhones via APNs.
+
+Can be done now (free):
+1. Owner: Firebase console → Add app → iOS, bundle id above → download `GoogleService-Info.plist` → put it in `iosApp/iosApp/`
+   (git-ignore it like google-services.json; add it to the Xcode target).
+2. Owner: Xcode → File → Add Package Dependencies → `https://github.com/firebase/firebase-ios-sdk` → add **FirebaseMessaging** only.
+3. Claude: Swift `AppDelegate` (via `@UIApplicationDelegateAdaptor`) wrapped in `#if canImport(FirebaseMessaging)` so the app still
+   builds without the package: call `FirebaseApp.configure()` only when GoogleService-Info.plist is in the bundle; set
+   `UNUserNotificationCenter` + `Messaging` delegates; ask permission after sign-in; `registerForRemoteNotifications()`
+   (fails harmlessly without the entitlement); pass the FCM token and taps to Kotlin.
+4. Claude: Kotlin `iosMain/core/push/IosPushBridge` (token holder + `onNewToken` → `PushRepository.registerToken`,
+   `onNotificationTapped(userInfo)` → `NotificationRouter.open`, foreground presentation rules shared with Android);
+   `IosPushTokenProvider` reads the bridge instead of returning null.
+
+After buying the program (owner, ~15 min):
+5. Xcode → target → Signing & Capabilities → **+ Push Notifications** and **+ Background Modes → Remote notifications**.
+6. Apple Developer → Keys → **+** → enable **Apple Push Notifications service (APNs)** → download the `.p8` (once only), note Key ID + Team ID.
+7. Firebase console → Project settings → Cloud Messaging → Apple app → **Upload APNs Authentication Key** (.p8, Key ID, Team ID).
+8. Run on the iPhone → allow notifications → `device_push_tokens` shows an `ios` row → test from Android.
+
 ## Not finished
 - **iOS**: `IosPushTokenProvider` returns null. Needs the paid Apple Developer Program (APNs key), the Firebase iOS SDK
   (Swift Package) and Push Notifications capability in Xcode.

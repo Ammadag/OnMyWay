@@ -22,6 +22,13 @@ class ChatExecutor(
 
     private val lastSentMessages = mutableMapOf<String, ChatMessageDto>()
 
+    override fun extractGroupId(item: SyncOutboxEntity): String? {
+        if (item.operation == OutboxOperation.SEND_CHAT_MESSAGE) {
+            return runCatching { Json.parseToJsonElement(item.payloadJson).jsonObject["room_id"]?.jsonPrimitive?.content }.getOrNull()
+        }
+        return null
+    }
+
     override suspend fun execute(item: SyncOutboxEntity): ExecutionResult {
         return try {
             when (item.operation) {
@@ -63,7 +70,14 @@ class ChatExecutor(
                         chatDao.updateRoomPreview(dto.roomId, dto.body, dto.senderId, dto.createdAt)
                     }
                 }
-                is ExecutionResult.PermanentFailure, ExecutionResult.Conflict -> {
+                is ExecutionResult.PermanentFailure -> {
+                    if (result.message.contains("403")) {
+                        chatDao.updateMessageStatus(msgId, SyncStatus.BLOCKED)
+                    } else {
+                        chatDao.updateMessageStatus(msgId, SyncStatus.FAILED)
+                    }
+                }
+                ExecutionResult.Conflict -> {
                     chatDao.updateMessageStatus(msgId, SyncStatus.FAILED)
                 }
                 is ExecutionResult.RetryableFailure -> {

@@ -17,6 +17,7 @@ import org.koin.core.component.inject
 import org.onmyway.project.MainActivity
 import org.onmyway.project.R
 import org.onmyway.project.domain.repository.PushRepository
+import org.onmyway.project.feature.chat.presentation.CurrentChatRoomTracker
 
 /**
  * Receives Firebase messages.
@@ -43,6 +44,11 @@ class OmwMessagingService : FirebaseMessagingService(), KoinComponent {
             message.data.forEach { (key, value) -> putExtra(key, value) }
         }
         val group = message.data["room_id"] ?: message.data["request_id"] ?: message.data["booking_id"]
+        
+        if (group != null && group == CurrentChatRoomTracker.currentRoomId.value) {
+            return
+        }
+
         val requestCode = (group ?: message.messageId ?: title).hashCode()
         val pendingIntent = PendingIntent.getActivity(
             this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
