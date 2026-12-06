@@ -9,4 +9,6 @@ sealed interface ChatThreadUiIntent {
     data class QuickReplyClicked(val text: String) : ChatThreadUiIntent
     data class MessageTapped(val id: String) : ChatThreadUiIntent
     data object MessageShown : ChatThreadUiIntent
+    /** Screen is visible: fetch new messages (backup for Realtime). */
+    data object Poll : ChatThreadUiIntent
 }

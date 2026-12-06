@@ -33,6 +33,8 @@ class ChatThreadViewModel(
 
     init {
         viewModelScope.launch {
+            // The room may not be cached yet (e.g. opened from a notification), so load it too.
+            launch { chatRepository.refreshRooms() }
             chatRepository.refreshMessages(roomId)
             chatRepository.markRead(roomId)
         }
@@ -47,7 +49,7 @@ class ChatThreadViewModel(
             ) { room, messages, bookings, incomingReqs, outgoingReqs ->
                 Tuple5(room, messages, bookings, incomingReqs, outgoingReqs)
             }.distinctUntilChanged().collectLatest { (room, messages, bookings, incomingReqs, outgoingReqs) ->
-                if (room != null) {
+                run {
                     val myUserId = authRepository.currentUserId()
                     val isConfirmed = bookings.any { it.roomId == roomId && it.status == BookingStatus.CONFIRMED }
                     val isPending = !isConfirmed && (
@@ -61,7 +63,8 @@ class ChatThreadViewModel(
                         else -> ""
                     }
 
-                    val headerUi = ChatHeaderUi(
+                    // Messages are shown even before the room details have loaded.
+                    val headerUi = if (room == null) null else ChatHeaderUi(
                         initials = initialsOf(room.otherUser.displayName),
                         name = room.otherUser.displayName,
                         roleLine = if (room.otherUser.verified) "CNIC verified" else "Member",
@@ -144,6 +147,7 @@ class ChatThreadViewModel(
                 }
             }
             ChatThreadUiIntent.MessageShown -> setState { copy(message = null) }
+            ChatThreadUiIntent.Poll -> viewModelScope.launch { chatRepository.refreshMessages(roomId) }
         }
     }
 }

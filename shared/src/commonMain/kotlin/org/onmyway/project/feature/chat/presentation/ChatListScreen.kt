@@ -18,6 +18,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,6 +54,17 @@ fun ChatListRoute(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is ChatListUiEffect.OpenThread -> onOpenThread(effect.roomId)
+            }
+        }
+    }
+
+    // Refresh on every visit, then every few seconds while visible (backup for Realtime).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.onIntent(ChatListUiIntent.Refresh)
+                delay(CHAT_LIST_POLL_MS)
             }
         }
     }
@@ -149,3 +164,5 @@ fun ChatListScreen(
         }
     }
 }
+
+private const val CHAT_LIST_POLL_MS = 10_000L

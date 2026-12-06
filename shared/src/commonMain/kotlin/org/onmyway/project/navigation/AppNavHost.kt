@@ -48,6 +48,7 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     authRepository: AuthRepository = koinInject(),
+    notificationRouter: NotificationRouter = koinInject(),
     sessionViewModel: AppSessionViewModel = viewModel { AppSessionViewModel(authRepository) },
 ) {
     val sessionState by sessionViewModel.session.collectAsStateWithLifecycle()
@@ -76,6 +77,22 @@ fun AppNavHost(
                 }
             }
             SessionState.Unknown -> {}
+        }
+    }
+
+    // A tapped push notification: open its screen once the member is signed in and past Splash/Auth.
+    val pendingNotification by notificationRouter.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingNotification, sessionState, currentDestination) {
+        val target = pendingNotification ?: return@LaunchedEffect
+        val ready = sessionState is SessionState.SignedIn &&
+            currentDestination != null &&
+            !currentDestination.hasRoute<Route.Splash>() &&
+            !currentDestination.hasRoute<Route.Auth>()
+        if (!ready) return@LaunchedEffect
+        notificationRouter.consume()
+        when (target) {
+            is NotificationTarget.Chat -> navController.navigate(Route.ChatThread(target.roomId)) { launchSingleTop = true }
+            NotificationTarget.MyRides -> navigateToTab(navController, TopLevelTab.Rides)
         }
     }
 

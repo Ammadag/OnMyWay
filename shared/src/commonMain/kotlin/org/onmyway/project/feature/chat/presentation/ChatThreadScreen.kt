@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -27,6 +28,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -82,6 +87,17 @@ fun ChatThreadRoute(
         }
     }
 
+    // Realtime normally pushes new messages; this keeps the thread fresh even if it misses one.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(CHAT_THREAD_POLL_MS)
+                viewModel.onIntent(ChatThreadUiIntent.Poll)
+            }
+        }
+    }
+
     ChatThreadScreen(
         state = state,
         onIntent = viewModel::onIntent,
@@ -97,6 +113,13 @@ fun ChatThreadScreen(
     val colors = OmwTheme.colors
     val type = OmwTheme.type
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+
+    // Keep the newest message in view when one is sent or received.
+    val lastItemKey = (state.items.lastOrNull() as? ChatItemUi.Message)?.id
+    LaunchedEffect(state.items.size, lastItemKey) {
+        if (state.items.isNotEmpty()) listState.animateScrollToItem(state.items.lastIndex)
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -187,6 +210,7 @@ fun ChatThreadScreen(
 
             // 2. Messages List
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -259,3 +283,5 @@ fun ChatThreadScreen(
         }
     }
 }
+
+private const val CHAT_THREAD_POLL_MS = 4_000L

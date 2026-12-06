@@ -18,3 +18,6 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 iosApp/Configuration/Secrets.xcconfig
+
+# Firebase config for the Android app (download from Firebase console → Project settings)
+androidApp/google-services.json

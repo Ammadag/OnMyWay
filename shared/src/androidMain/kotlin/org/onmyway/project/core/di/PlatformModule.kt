@@ -1,5 +1,7 @@
 package org.onmyway.project.core.di
 
+import org.onmyway.project.core.push.AndroidPushTokenProvider
+import org.onmyway.project.domain.service.PushTokenProvider
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import org.koin.android.ext.koin.androidContext
@@ -21,5 +23,6 @@ actual val platformModule = module {
     }
     single<NetworkMonitor> { AndroidNetworkMonitor(androidContext()) }
     single<LocationProvider> { AndroidLocationProvider(androidContext()) }
+    single<PushTokenProvider> { AndroidPushTokenProvider(androidContext()) }
     single<PlatformSyncScheduler> { AndroidPlatformSyncScheduler(androidContext()) }
 }

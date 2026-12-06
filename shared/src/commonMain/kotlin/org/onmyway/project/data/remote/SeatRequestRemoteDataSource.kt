@@ -12,7 +12,7 @@ import kotlinx.serialization.json.put
 
 @Serializable
 data class SeatRequestDto(
-    @SerialName("request_id") val requestId: String,
+    @SerialName("id") val requestId: String,
     @SerialName("post_id") val postId: String,
     val seats: Int,
     val message: String? = null,
@@ -23,8 +23,8 @@ data class SeatRequestDto(
     @SerialName("other_avatar_url") val otherAvatarUrl: String? = null,
     @SerialName("other_verified") val otherVerified: Boolean = false,
     @SerialName("post_type") val postType: String,
-    @SerialName("approx_pickup_title") val approxPickupTitle: String,
-    @SerialName("approx_dropoff_title") val approxDropOffTitle: String,
+    @SerialName("pickup_title") val approxPickupTitle: String,
+    @SerialName("dropoff_title") val approxDropOffTitle: String,
     @SerialName("departure_from") val departureFrom: String,
     @SerialName("departure_to") val departureTo: String,
     @SerialName("commute_days") val commuteDays: Int,

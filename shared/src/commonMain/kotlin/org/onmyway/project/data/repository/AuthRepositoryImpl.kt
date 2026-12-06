@@ -12,10 +12,12 @@ import org.onmyway.project.core.network.toAppError
 import org.onmyway.project.data.local.LocalDataCleaner
 import org.onmyway.project.domain.model.SessionState
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.PushRepository
 
 class AuthRepositoryImpl(
     private val supabase: SupabaseClient,
     private val localDataCleaner: LocalDataCleaner,
+    private val pushRepository: () -> PushRepository,
 ) : AuthRepository {
     override val session: Flow<SessionState> = supabase.auth.sessionStatus
         .map { status ->
@@ -32,6 +34,8 @@ class AuthRepositoryImpl(
     override fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 
     override suspend fun signOut(): AppResult<Unit> = try {
+        // Stop this phone receiving the member's notifications (best effort; needs the session).
+        pushRepository().unregisterThisDevice()
         supabase.auth.signOut()
         localDataCleaner.clearAll()
         AppResult.Success(Unit)

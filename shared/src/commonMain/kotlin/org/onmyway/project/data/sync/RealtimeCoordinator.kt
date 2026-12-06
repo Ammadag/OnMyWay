@@ -12,6 +12,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
@@ -61,9 +62,13 @@ class RealtimeCoordinator(
 
                         try {
                             channel.subscribe()
+                            // Visible in Logcat / Xcode console (tag "Realtime"): SUBSCRIBED means live updates work.
+                            val statusJob = launch {
+                                channel.status.collect { Logger.withTag("Realtime").i { "channel status: $it" } }
+                            }
 
                             val chatJob = launch {
-                                chatFlow.debounce(500.milliseconds).collect { action ->
+                                chatFlow.onEach { logEvent("chat_messages", it) }.debounce(500.milliseconds).collect { action ->
                                     runCatching {
                                         chatRepository.refreshRooms()
                                         val roomId = (action as? PostgresAction.Insert)?.record?.get("room_id")?.jsonPrimitive?.content
@@ -75,13 +80,13 @@ class RealtimeCoordinator(
                             }
 
                             val membersJob = launch {
-                                membersFlow.debounce(500.milliseconds).collect {
+                                membersFlow.onEach { logEvent("chat_room_members", it) }.debounce(500.milliseconds).collect {
                                     runCatching { chatRepository.refreshRooms() }
                                 }
                             }
 
                             val requestsJob = launch {
-                                requestsFlow.debounce(500.milliseconds).collect {
+                                requestsFlow.onEach { logEvent("seat_requests", it) }.debounce(500.milliseconds).collect {
                                     runCatching {
                                         seatRequestRepository.refresh()
                                         commutePostRepository.refreshMyPosts()
@@ -90,7 +95,7 @@ class RealtimeCoordinator(
                             }
 
                             val bookingsJob = launch {
-                                bookingsFlow.debounce(500.milliseconds).collect {
+                                bookingsFlow.onEach { logEvent("bookings", it) }.debounce(500.milliseconds).collect {
                                     runCatching {
                                         bookingRepository.refresh()
                                         commutePostRepository.refreshMyPosts()
@@ -111,7 +116,7 @@ class RealtimeCoordinator(
                                 }
                             }
 
-                            joinAll(chatJob, membersJob, requestsJob, bookingsJob, networkJob)
+                            joinAll(statusJob, chatJob, membersJob, requestsJob, bookingsJob, networkJob)
                         } catch (e: Throwable) {
                             if (e is CancellationException) throw e
                             Logger.w(e) { "Realtime failed for user $userId" }
@@ -123,5 +128,10 @@ class RealtimeCoordinator(
                 }
             }
         }
+    }
+
+    /** Table and event type only — never message content. */
+    private fun logEvent(table: String, action: PostgresAction) {
+        Logger.withTag("Realtime").i { "event: $table ${action::class.simpleName}" }
     }
 }

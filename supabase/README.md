@@ -26,6 +26,7 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 09 | `…_09_storage_realtime.sql` | `avatars` + `verification-docs` buckets, realtime tables |
 | 10 | `…_10_areas.sql` | `areas` catalogue for pickup / drop-off (read-only for members) |
 | 11 | `…_11_app_lists.sql` | `my_seat_requests`, `my_bookings`, `my_chat_rooms`, `open_request_chat`, `send_chat_message`, `mark_chat_read` |
+| 12 | `…_12_notifications.sql` | `notifications` table + triggers (seat requests, bookings, chat) that feed push notifications |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -113,6 +114,16 @@ Change events (respecting security rules) are published for `chat_messages`, `ch
 
 ### Areas
 `areas` (`id, name, city, lat, lng, kind, sort_order, coords_verified, is_active`) is the pickup / drop-off list the app shows until map search exists. Rows with `coords_verified = false` are approximate centres: open the place in Google Maps, right-click it, copy the coordinates, update `lat` / `lng` in **Table Editor → areas** and set `coords_verified = true`. Add new areas the same way (lower-case `id` with dashes). Set `is_active = false` to hide one.
+
+### Push notifications (migration 12 + Edge Function `send-push`)
+- Triggers write one `notifications` row per recipient (never the member who acted, never across a block).
+  Kinds: `seat_request`, `seat_approved`, `seat_declined`, `request_withdrawn`, `ride_unavailable`, `booking_cancelled`, `chat_message`.
+  `data` holds string values: `type` (`seat_request` | `booking` | `chat`) and `request_id` / `post_id` / `booking_id` / `room_id`.
+- Members can read their own rows and set `read_at`; nobody can insert from the app.
+- A **Database Webhook** (INSERT on `notifications`, header `x-webhook-secret`) calls `functions/send-push`, which sends through
+  Firebase Cloud Messaging and deletes device tokens Firebase reports as dead. Deploy it with **Verify JWT off**.
+- Secrets: `FCM_SERVICE_ACCOUNT` (service-account JSON), `PUSH_WEBHOOK_SECRET` (random string, same as the webhook header).
+- Tests: `SEND_PUSH_NO_SERVE=1 deno test --allow-env supabase/functions/send-push/`.
 
 ## 4. Not done yet
 - Expiring old posts (a scheduled job), notifications table and push sending (Edge Function), Google Routes proxy (Edge Function), route groups, account deletion, an admin/reviewer app.

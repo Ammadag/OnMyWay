@@ -79,6 +79,8 @@ kotlin {
             implementation(libs.datastore.preferences)
             implementation(libs.play.services.location)
             implementation(libs.androidx.work.runtime.ktx)
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.messaging)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

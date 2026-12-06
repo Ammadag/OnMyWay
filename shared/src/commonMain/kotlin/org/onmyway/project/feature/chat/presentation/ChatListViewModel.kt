@@ -56,6 +56,7 @@ class ChatListViewModel(
         when (intent) {
             is ChatListUiIntent.RoomClicked -> sendEffect(ChatListUiEffect.OpenThread(intent.roomId))
             ChatListUiIntent.MessageShown -> setState { copy(message = null) }
+            ChatListUiIntent.Refresh -> viewModelScope.launch { chatRepository.refreshRooms() }
         }
     }
 }

@@ -11,7 +11,8 @@ import kotlinx.serialization.json.put
 
 @Serializable
 data class ChatRoomDto(
-    val id: String,
+    // my_chat_rooms returns the room id as "room_id" (supabase/README.md)
+    @SerialName("room_id") val id: String,
     @SerialName("post_id") val postId: String? = null,
     @SerialName("other_user_id") val otherUserId: String,
     @SerialName("other_display_name") val otherDisplayName: String,

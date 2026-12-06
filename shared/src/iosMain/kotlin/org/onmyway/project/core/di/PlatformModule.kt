@@ -1,5 +1,7 @@
 package org.onmyway.project.core.di
 
+import org.onmyway.project.core.push.IosPushTokenProvider
+import org.onmyway.project.domain.service.PushTokenProvider
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -32,5 +34,6 @@ actual val platformModule = module {
     }
     single<NetworkMonitor> { IosNetworkMonitor() }
     single<LocationProvider> { IosLocationProvider() }
+    single<PushTokenProvider> { IosPushTokenProvider() }
     single<PlatformSyncScheduler> { IosPlatformSyncScheduler() }
 }

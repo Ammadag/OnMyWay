@@ -19,7 +19,13 @@ import org.onmyway.project.data.remote.SupabaseMatchingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
 import org.onmyway.project.data.repository.AreaRepositoryImpl
+import org.onmyway.project.data.remote.PushRemoteDataSource
+import org.onmyway.project.data.remote.SupabasePushRemoteDataSource
 import org.onmyway.project.data.repository.AuthRepositoryImpl
+import org.onmyway.project.data.repository.PushRepositoryImpl
+import org.onmyway.project.data.sync.PushRegistrar
+import org.onmyway.project.domain.repository.PushRepository
+import org.onmyway.project.navigation.NotificationRouter
 import org.onmyway.project.data.repository.BookingRepositoryImpl
 import org.onmyway.project.data.repository.ChatRepositoryImpl
 import org.onmyway.project.data.repository.CommutePostRepositoryImpl
@@ -57,7 +63,16 @@ val repositoryModule = module {
     single { get<AppDatabase>().bookingDao() }
     single { get<AppDatabase>().chatDao() }
     single { LocalDataCleaner(get(), get(), get(), get(), get(), get(), get()) }
-    single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
+    single<AuthRepository> { AuthRepositoryImpl(get(), get(), { get<PushRepository>() }) }
+
+    // Push notifications
+    single<PushRemoteDataSource> { SupabasePushRemoteDataSource(get()) }
+    single<PushRepository> {
+        val auth = get<AuthRepository>()
+        PushRepositoryImpl(get(), get(), isSignedIn = { auth.currentUserId() != null })
+    }
+    single { PushRegistrar(get(), get(), get(), get()) }
+    single { NotificationRouter() }
     single<ProfileRemoteDataSource> { SupabaseProfileRemoteDataSource(get()) }
     single<ProfileRepository> { ProfileRepositoryImpl(get(), get(), Clock.System) }
     single<AreaRemoteDataSource> { SupabaseAreaRemoteDataSource(get()) }
