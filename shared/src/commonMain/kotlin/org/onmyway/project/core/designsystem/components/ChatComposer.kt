@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,10 +44,10 @@ fun ChatComposer(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(52.dp)
+                .defaultMinSize(minHeight = 52.dp)
                 .clip(OmwShapes.pill)
                 .background(colors.surface)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
@@ -54,6 +55,7 @@ fun ChatComposer(
                 onValueChange = onValueChange,
                 textStyle = type.body.copy(color = colors.text),
                 modifier = Modifier.fillMaxWidth(),
+                maxLines = 5,
                 decorationBox = { innerTextField ->
                     if (value.isEmpty()) {
                         Text(text = placeholder, style = type.body, color = colors.textMuted)
@@ -65,12 +67,16 @@ fun ChatComposer(
 
         Spacer(modifier = Modifier.width(8.dp))
 
+        val isBlank = value.isBlank()
+        val bgColors = if (isBlank) colors.surface else colors.ink
+        val iconColor = if (isBlank) colors.textMuted else colors.lime
+
         Box(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(colors.ink)
-                .clickable(onClick = onSend)
+                .background(bgColors)
+                .clickable(enabled = !isBlank, onClick = onSend)
                 .semantics { contentDescription = "Send" },
             contentAlignment = Alignment.Center,
         ) {
@@ -78,7 +84,7 @@ fun ChatComposer(
                 imageVector = OmwIcons.Send,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = colors.lime,
+                tint = iconColor,
             )
         }
     }

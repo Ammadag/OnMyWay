@@ -82,6 +82,8 @@ class ChatThreadViewModel(
                     val now = clock.now()
                     val systemItem = ChatItemUi.System("Fuel share is settled between you, outside the app.")
 
+                    val quickReplies = if (isConfirmed) listOf("Running 5 min late", "At the pickup") else emptyList()
+
                     val initialMyLastReadAt = currentMyLastReadAt ?: room?.myLastReadAt
                     if (currentMyLastReadAt == null && room?.myLastReadAt != null) {
                         currentMyLastReadAt = room.myLastReadAt
@@ -156,6 +158,7 @@ class ChatThreadViewModel(
                             header = headerUi,
                             items = outItems,
                             isLoading = false,
+                            quickReplies = quickReplies,
                         )
                     }
                 }
