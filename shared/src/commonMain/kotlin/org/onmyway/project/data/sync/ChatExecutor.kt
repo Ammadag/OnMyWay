@@ -71,7 +71,7 @@ class ChatExecutor(
                     }
                 }
                 is ExecutionResult.PermanentFailure -> {
-                    if (result.message.contains("403")) {
+                    if (result.message == BLOCKED_MARKER) {
                         chatDao.updateMessageStatus(msgId, SyncStatus.BLOCKED)
                     } else {
                         chatDao.updateMessageStatus(msgId, SyncStatus.FAILED)
@@ -93,6 +93,8 @@ class ChatExecutor(
             val msg = e.message.orEmpty()
             when {
                 e.statusCode == 409 -> ExecutionResult.Conflict
+                // Server says the members blocked each other (or not a room member): sending again cannot help.
+                e.statusCode == 403 -> ExecutionResult.PermanentFailure(BLOCKED_MARKER)
                 e.statusCode == 401 || e.statusCode == 408 || e.statusCode == 429 ->
                     ExecutionResult.RetryableFailure(msg.ifBlank { "HTTP ${e.statusCode}" })
                 e.statusCode in 400..499 -> ExecutionResult.PermanentFailure(msg.ifBlank { "HTTP ${e.statusCode}" })
@@ -102,3 +104,5 @@ class ChatExecutor(
         else -> ExecutionResult.RetryableFailure(e.message ?: e::class.simpleName.orEmpty())
     }
 }
+
+private const val BLOCKED_MARKER = "blocked"

@@ -17,6 +17,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
@@ -85,8 +86,8 @@ class RealtimeCoordinator(
                             }
 
                             val chatRefreshJob = launch {
-                                pendingChatRooms.filter { it.isNotEmpty() }.debounce(500.milliseconds).collect { rooms ->
-                                    pendingChatRooms.value = emptySet()
+                                pendingChatRooms.filter { it.isNotEmpty() }.debounce(500.milliseconds).collect {
+                                    val rooms = pendingChatRooms.getAndUpdate { emptySet() }
                                     runCatching {
                                         chatRepository.refreshRooms()
                                         rooms.filter { it.isNotEmpty() }.forEach { chatRepository.refreshMessages(it) }

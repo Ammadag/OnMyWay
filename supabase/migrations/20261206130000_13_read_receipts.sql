@@ -1,3 +1,10 @@
+-- OnMyWay · 13 · Read receipts: my_chat_rooms also returns when the other member last read the room
+-- (used for ✓ / ✓✓ ticks). Adding a column changes the function's return type, which
+-- "create or replace" cannot do, so the function is dropped and created again, then re-granted.
+-- Safe to run more than once.
+
+drop function if exists public.my_chat_rooms();
+
 create or replace function public.my_chat_rooms()
 returns table (
   room_id uuid,
@@ -56,3 +63,6 @@ as $$
   order by coalesce(lm.created_at, r.created_at) desc
   limit 200;
 $$;
+
+revoke execute on function public.my_chat_rooms() from public, anon;
+grant execute on function public.my_chat_rooms() to authenticated;
