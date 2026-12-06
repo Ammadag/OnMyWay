@@ -2,6 +2,7 @@ package org.onmyway.project.feature.profile.presentation
 
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.onmyway.project.core.common.AppResult
@@ -9,16 +10,20 @@ import org.onmyway.project.core.designsystem.components.VerificationRowStatus
 import org.onmyway.project.core.presentation.MviViewModel
 import org.onmyway.project.domain.model.Profile
 import org.onmyway.project.domain.model.SessionState
+import org.onmyway.project.domain.model.Verification
+import org.onmyway.project.domain.model.VerificationKind
 import org.onmyway.project.domain.model.VerificationStatus
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.VerificationRepository
 
 class ProfileViewModel(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val verificationRepository: VerificationRepository,
 ) : MviViewModel<ProfileUiState, ProfileUiIntent, ProfileUiEffect>(
     initialState = ProfileUiState(
-        steps = buildDefaultSteps(null),
+        steps = buildDefaultSteps(null, emptyList()),
     )
 ) {
     init {
@@ -26,10 +31,18 @@ class ProfileViewModel(
             authRepository.session.collectLatest { session ->
                 if (session is SessionState.SignedIn) {
                     val userId = session.userId
-                    viewModelScope.launch { profileRepository.refreshProfile(userId) }
-                    profileRepository.observeProfile(userId).distinctUntilChanged().collect { profile ->
+                    viewModelScope.launch {
+                        profileRepository.refreshProfile(userId)
+                        verificationRepository.refresh()
+                    }
+                    combine(
+                        profileRepository.observeProfile(userId),
+                        verificationRepository.verifications
+                    ) { profile, verifications ->
+                        profile to verifications
+                    }.distinctUntilChanged().collect { (profile, verifications) ->
                         if (profile != null) {
-                            updateProfileState(profile)
+                            updateProfileState(profile, verifications)
                         }
                     }
                 }
@@ -37,11 +50,11 @@ class ProfileViewModel(
         }
     }
 
-    private fun updateProfileState(profile: Profile) {
+    private fun updateProfileState(profile: Profile, verifications: List<Verification>) {
         val initials = computeInitials(profile.displayName)
         val name = profile.displayName
         val subtitle = profile.homeAreaTitle ?: "OnMyWay member"
-        val steps = buildDefaultSteps(profile)
+        val steps = buildDefaultSteps(profile, verifications)
 
         setState {
             copy(
@@ -84,22 +97,40 @@ private fun computeInitials(displayName: String): String {
     return (first + last).uppercase()
 }
 
-private fun buildDefaultSteps(profile: Profile?): List<VerificationStepUi> {
-    val phoneStatus = if (profile?.phoneVerified == true) VerificationRowStatus.Done else VerificationRowStatus.Todo
+private fun buildDefaultSteps(profile: Profile?, verifications: List<Verification>): List<VerificationStepUi> {
+    val phoneV = verifications.firstOrNull { it.kind == VerificationKind.PHONE }
+    val cnicV = verifications.firstOrNull { it.kind == VerificationKind.CNIC }
+    val licenceV = verifications.firstOrNull { it.kind == VerificationKind.LICENCE }
+    val carV = verifications.firstOrNull { it.kind == VerificationKind.VEHICLE }
 
-    val cnicRowStatus = when (profile?.cnicStatus) {
-        VerificationStatus.APPROVED -> VerificationRowStatus.Done
-        VerificationStatus.SUBMITTED, VerificationStatus.UNDER_REVIEW -> VerificationRowStatus.InReview
-        else -> VerificationRowStatus.Todo
-    }
+    val phoneStatus = if (profile?.phoneVerified == true || phoneV?.status == VerificationStatus.APPROVED) VerificationRowStatus.Done else VerificationRowStatus.Todo
+    val phoneSub = if (phoneStatus == VerificationRowStatus.Done) null else mapReason(phoneV)
 
-    val licenceStatus = if (profile?.licenceVerified == true) VerificationRowStatus.Done else VerificationRowStatus.Todo
-    val carStatus = if (profile?.canOfferRides == true) VerificationRowStatus.Done else VerificationRowStatus.Todo
+    val cnicStatus = mapStatus(profile?.cnicStatus ?: cnicV?.status)
+    val cnicSub = mapReason(cnicV)
+
+    val licenceStatus = if (profile?.licenceVerified == true || licenceV?.status == VerificationStatus.APPROVED) VerificationRowStatus.Done else mapStatus(licenceV?.status)
+    val licenceSub = mapReason(licenceV) ?: "Needed to offer rides"
+
+    val carStatus = if (profile?.canOfferRides == true || carV?.status == VerificationStatus.APPROVED) VerificationRowStatus.Done else mapStatus(carV?.status)
+    val carSub = mapReason(carV) ?: "Model, colour, registration"
 
     return listOf(
-        VerificationStepUi(StepKind.Phone, "Phone number", null, phoneStatus),
-        VerificationStepUi(StepKind.Cnic, "CNIC", null, cnicRowStatus),
-        VerificationStepUi(StepKind.Licence, "Driving licence", "Needed to offer rides", licenceStatus),
-        VerificationStepUi(StepKind.Car, "Your car", "Model, colour, registration", carStatus),
+        VerificationStepUi(StepKind.Phone, "Phone number", phoneSub, phoneStatus),
+        VerificationStepUi(StepKind.Cnic, "CNIC", cnicSub, cnicStatus),
+        VerificationStepUi(StepKind.Licence, "Driving licence", licenceSub, licenceStatus),
+        VerificationStepUi(StepKind.Car, "Your car", carSub, carStatus),
     )
+}
+
+private fun mapStatus(status: VerificationStatus?): VerificationRowStatus = when (status) {
+    VerificationStatus.APPROVED -> VerificationRowStatus.Done
+    VerificationStatus.SUBMITTED, VerificationStatus.UNDER_REVIEW -> VerificationRowStatus.InReview
+    else -> VerificationRowStatus.Todo
+}
+
+private fun mapReason(v: Verification?): String? = when (v?.status) {
+    VerificationStatus.REJECTED -> "Rejected: ${v.rejectionReason ?: "Check details & retry"}"
+    VerificationStatus.UNDER_REVIEW, VerificationStatus.SUBMITTED -> "In review"
+    else -> null
 }

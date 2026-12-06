@@ -47,6 +47,7 @@ import org.onmyway.project.core.designsystem.theme.OmwShapes
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.VerificationRepository
 
 @Composable
 fun ProfileRoute(
@@ -54,7 +55,8 @@ fun ProfileRoute(
     onSignOut: () -> Unit,
     authRepository: AuthRepository = koinInject(),
     profileRepository: ProfileRepository = koinInject(),
-    viewModel: ProfileViewModel = viewModel { ProfileViewModel(authRepository, profileRepository) },
+    verificationRepository: VerificationRepository = koinInject(),
+    viewModel: ProfileViewModel = viewModel { ProfileViewModel(authRepository, profileRepository, verificationRepository) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
