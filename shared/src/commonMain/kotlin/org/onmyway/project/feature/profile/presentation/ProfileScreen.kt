@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -48,23 +49,32 @@ import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.ProfileRepository
 import org.onmyway.project.domain.repository.VerificationRepository
+import org.onmyway.project.domain.repository.ReviewRepository
 
 @Composable
 fun ProfileRoute(
     onOpenVerificationCenter: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenReviewQueue: () -> Unit = {},
     authRepository: AuthRepository = koinInject(),
     profileRepository: ProfileRepository = koinInject(),
     verificationRepository: VerificationRepository = koinInject(),
-    viewModel: ProfileViewModel = viewModel { ProfileViewModel(authRepository, profileRepository, verificationRepository) },
+    reviewRepository: ReviewRepository = koinInject(),
+    viewModel: ProfileViewModel = viewModel { ProfileViewModel(authRepository, profileRepository, verificationRepository, reviewRepository) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.onIntent(ProfileUiIntent.ScreenResumed)
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 ProfileUiEffect.OpenVerificationCenter -> onOpenVerificationCenter()
                 ProfileUiEffect.SignOut -> onSignOut()
+                ProfileUiEffect.OpenReviewQueue -> onOpenReviewQueue()
             }
         }
     }
@@ -220,6 +230,29 @@ fun ProfileScreen(
                     status = step.status,
                     onAdd = { onIntent(ProfileUiIntent.AddStepClicked(step.kind)) },
                 )
+            }
+        }
+
+        // Reviewers only
+        if (state.isReviewer) {
+            OmwCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp),
+                onClick = { onIntent(ProfileUiIntent.ReviewQueueClicked) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = OmwIcons.Shield, contentDescription = null, tint = colors.text)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Review queue",
+                        style = type.bodyStrong,
+                        color = colors.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(imageVector = OmwIcons.Chevron, contentDescription = null, tint = colors.textMuted)
+                }
             }
         }
 

@@ -209,10 +209,19 @@ fun WelcomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (state.isSigningIn) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = colors.lime,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = colors.lime,
+                        strokeWidth = 2.5.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(text = "Signing you in…", style = type.bodyStrong, color = colors.onInk)
+                }
             } else {
                 OmwButton(
                     text = "Continue with Google",

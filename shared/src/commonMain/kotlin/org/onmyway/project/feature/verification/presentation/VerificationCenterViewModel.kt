@@ -6,6 +6,8 @@ import kotlinx.coroutines.launch
 import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.designsystem.components.VerificationRowStatus
 import org.onmyway.project.core.presentation.MviViewModel
+import org.onmyway.project.core.presentation.errorDialog
+import org.onmyway.project.core.presentation.successDialog
 import org.onmyway.project.core.presentation.toUserMessage
 import org.onmyway.project.domain.model.Verification
 import org.onmyway.project.domain.model.VerificationKind
@@ -21,6 +23,8 @@ class VerificationCenterViewModel(
 ) : MviViewModel<VerificationCenterUiState, VerificationCenterUiIntent, VerificationCenterUiEffect>(
     VerificationCenterUiState()
 ) {
+
+    private var resumedOnce = false
 
     init {
         viewModelScope.launch {
@@ -88,6 +92,11 @@ class VerificationCenterViewModel(
             is VerificationCenterUiIntent.OpenStep -> setState { copy(activeStep = intent.step) }
             VerificationCenterUiIntent.CloseStep -> setState { copy(activeStep = VerificationStep.None) }
             VerificationCenterUiIntent.MessageShown -> setState { copy(message = null) }
+            VerificationCenterUiIntent.DialogDismissed -> setState { copy(dialog = null) }
+            VerificationCenterUiIntent.ScreenResumed -> {
+                // The first resume is the screen opening; init already loads then.
+                if (!resumedOnce) resumedOnce = true else refresh()
+            }
 
             is VerificationCenterUiIntent.SubmitCnic -> {
                 viewModelScope.launch {
@@ -100,15 +109,15 @@ class VerificationCenterViewModel(
                         val paths = listOf(p1.data, p2.data, p3.data)
                         when (val sub = verificationRepository.submit(VerificationKind.CNIC, paths)) {
                             is AppResult.Success -> setState {
-                                copy(isUploading = false, activeStep = VerificationStep.None, message = "CNIC submitted for review.")
+                                copy(isUploading = false, activeStep = VerificationStep.None, dialog = successDialog("CNIC submitted", "We'll check it and send you a notification when it's reviewed, usually within a day."))
                             }
                             is AppResult.Error -> setState {
-                                copy(isUploading = false, message = sub.error.toUserMessage())
+                                copy(isUploading = false, dialog = errorDialog(sub.error.toUserMessage(), title = "Couldn't submit"))
                             }
                         }
                     } else {
                         val err = (p1 as? AppResult.Error) ?: (p2 as? AppResult.Error) ?: (p3 as AppResult.Error)
-                        setState { copy(isUploading = false, message = err.error.toUserMessage()) }
+                        setState { copy(isUploading = false, dialog = errorDialog(err.error.toUserMessage(), title = "Couldn't submit")) }
                     }
                 }
             }
@@ -127,14 +136,14 @@ class VerificationCenterViewModel(
                         val paths = listOfNotNull(p1.data, p2Path)
                         when (val sub = verificationRepository.submit(VerificationKind.LICENCE, paths)) {
                             is AppResult.Success -> setState {
-                                copy(isUploading = false, activeStep = VerificationStep.None, message = "Driving licence submitted for review.")
+                                copy(isUploading = false, activeStep = VerificationStep.None, dialog = successDialog("Driving licence submitted", "We'll check it and send you a notification when it's reviewed, usually within a day."))
                             }
                             is AppResult.Error -> setState {
-                                copy(isUploading = false, message = sub.error.toUserMessage())
+                                copy(isUploading = false, dialog = errorDialog(sub.error.toUserMessage(), title = "Couldn't submit"))
                             }
                         }
                     } else {
-                        setState { copy(isUploading = false, message = (p1 as AppResult.Error).error.toUserMessage()) }
+                        setState { copy(isUploading = false, dialog = errorDialog((p1 as AppResult.Error).error.toUserMessage(), title = "Couldn't submit")) }
                     }
                 }
             }
@@ -149,18 +158,18 @@ class VerificationCenterViewModel(
                             if (photoRes is AppResult.Success) {
                                 when (val sub = verificationRepository.submit(VerificationKind.VEHICLE, listOf(photoRes.data), vehicleId)) {
                                     is AppResult.Success -> setState {
-                                        copy(isSubmitting = false, activeStep = VerificationStep.None, message = "Car submitted for review.")
+                                        copy(isSubmitting = false, activeStep = VerificationStep.None, dialog = successDialog("Car details submitted", "We'll check it and send you a notification when it's reviewed, usually within a day."))
                                     }
                                     is AppResult.Error -> setState {
-                                        copy(isSubmitting = false, message = sub.error.toUserMessage())
+                                        copy(isSubmitting = false, dialog = errorDialog(sub.error.toUserMessage(), title = "Couldn't submit"))
                                     }
                                 }
                             } else {
-                                setState { copy(isSubmitting = false, message = (photoRes as AppResult.Error).error.toUserMessage()) }
+                                setState { copy(isSubmitting = false, dialog = errorDialog((photoRes as AppResult.Error).error.toUserMessage(), title = "Couldn't submit")) }
                             }
                         }
                         is AppResult.Error -> setState {
-                            copy(isSubmitting = false, message = vRes.error.toUserMessage())
+                            copy(isSubmitting = false, dialog = errorDialog(vRes.error.toUserMessage(), title = "Couldn't submit"))
                         }
                     }
                 }

@@ -48,7 +48,7 @@ fun MessageMeta(
                 Icon(imageVector = OmwIcons.Check, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(12.dp))
             } else if (tick == MessageTick.READ) {
                 Spacer(modifier = Modifier.width(4.dp))
-                Icon(imageVector = OmwIcons.CheckDouble, contentDescription = null, tint = colors.lime, modifier = Modifier.size(12.dp))
+                Icon(imageVector = OmwIcons.CheckDouble, contentDescription = null, tint = colors.violet, modifier = Modifier.size(12.dp))
             }
         }
     }

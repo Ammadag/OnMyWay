@@ -27,8 +27,6 @@
 ## Fallbacks Used
 - `ImagePicker` native bridge uses `ActivityResultContracts.PickVisualMedia` on Android and standard picker interface on iOS.
 
-## Not Finished
-- Server-side automated review / edge functions for instant approval (handled by backend team).
 
 ## Manual Checklist for Owner
 1. **Verification Centre**: Open Profile → tap **Trust & verification** → verify rows for Phone, CNIC, Licence, Car show real status.
@@ -36,3 +34,19 @@
 3. **Car Form**: Tap Car → fill details and upload car photo → submit → vehicle created and status set to "In review".
 4. **Offer Gating**: Open Create Post → notice default is "Need a ride". Tap "I'm driving" → gating sheet appears if unverified.
 5. **Phone Verification**: Tap Phone row in Verification Centre → enter number starting with 3 → receive/enter OTP code.
+
+## Not finished (review, 6 Dec)
+- **iOS:** `rememberImagePicker` is a stub (returns null) and `compressForUpload` passes bytes through, so iOS can't upload documents yet. Needs a PHPicker/FileKit picker and UIImage JPEG compression.
+- **Android:** EXIF rotation is ignored when compressing; some camera photos will arrive sideways. The reviewer can rotate them; fix later.
+- **Phone screen** is reachable from the Verification Centre, but the code can't be sent until the server-side phone provider is set up. The `AppConfig.requirePhone*` flags from the brief were not added.
+- **Server (Claude):** editing a verified vehicle's registration must reset `is_verified` and reopen review; reviewer tools; document clean-up; phone linking.
+
+## Review fixes (Claude, 6 Dec)
+- Vehicle save sent `id` (null on insert = not-null error; on update = no column grant). The id is now only used as a filter.
+- Resubmitting while already submitted/approved hit the unique constraint; it now returns a clear error. Vehicle verifications are matched by vehicle.
+- Create post refreshes verifications so the gating sheet can show "under review".
+
+## Review queue (Claude, 6 Dec)
+- Migration 14: `reviewers` table (SQL editor only), `review_queue()`, `review_decide()`, reviewer read access to `verification-docs`, push on approve/reject (`type: verification` → opens Verification Centre).
+- App: Profile shows **Review queue** only when `is_reviewer()` is true. Photos load via 10-minute signed links. Reject needs a reason; reviewers can't decide their own items.
+- Tests: `supabase/tests/scenario_14.sql`, `ReviewQueueViewModelTest`.

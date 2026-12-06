@@ -41,6 +41,7 @@ import org.onmyway.project.feature.home.presentation.TodayRoute
 import org.onmyway.project.feature.my_rides.presentation.MyRidesRoute
 import org.onmyway.project.feature.post_detail.presentation.PostDetailRoute
 import org.onmyway.project.feature.profile.presentation.ProfileRoute
+import org.onmyway.project.feature.review.presentation.ReviewQueueRoute
 import org.onmyway.project.feature.splash.presentation.SplashRoute
 import org.onmyway.project.feature.verification.presentation.VerificationCenterRoute
 import org.onmyway.project.feature.verification.presentation.phone.PhoneVerifyRoute
@@ -97,6 +98,7 @@ fun AppNavHost(
         when (target) {
             is NotificationTarget.Chat -> navController.navigate(Route.ChatThread(target.roomId)) { launchSingleTop = true }
             NotificationTarget.MyRides -> navigateToTab(navController, TopLevelTab.Rides)
+            NotificationTarget.Verification -> navController.navigate(Route.VerificationCenter) { launchSingleTop = true }
         }
     }
 
@@ -209,6 +211,7 @@ fun AppNavHost(
             composable<Route.Profile> {
                 ProfileRoute(
                     onOpenVerificationCenter = { navController.navigate(Route.VerificationCenter) },
+                    onOpenReviewQueue = { navController.navigate(Route.ReviewQueue) },
                     onSignOut = {
                         // Navigation handled by session observer in AppNavHost
                     },
@@ -219,6 +222,9 @@ fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onOpenPhoneVerify = { navController.navigate(Route.PhoneVerify) },
                 )
+            }
+            composable<Route.ReviewQueue> {
+                ReviewQueueRoute(onBack = { navController.popBackStack() })
             }
             composable<Route.PhoneVerify> {
                 PhoneVerifyRoute(

@@ -64,24 +64,11 @@ class ChatExecutor(
             when (result) {
                 is ExecutionResult.Success -> {
                     val dto = lastSentMessages.remove(item.id)
-                    val localMsg = chatDao.getMessage(msgId)
                     val serverTime = dto?.createdAt ?: Instant.fromEpochMilliseconds(0)
-                    val localTime = localMsg?.sentAt
-
-                    val finalTime = if (localTime != null && dto != null) {
-                        val diffMs = (serverTime.toEpochMilliseconds() - localTime.toEpochMilliseconds()).let { if (it < 0) -it else it }
-                        if (diffMs <= 120_000L) {
-                            localTime
-                        } else {
-                            serverTime
-                        }
-                    } else {
-                        serverTime
-                    }
-
-                    chatDao.markMessageSynced(msgId, finalTime)
+                    // Server time, always: read ticks compare against the other member's server-side read time.
+                    chatDao.markMessageSynced(msgId, serverTime)
                     if (dto != null) {
-                        chatDao.updateRoomPreview(dto.roomId, dto.body, dto.senderId, finalTime)
+                        chatDao.updateRoomPreview(dto.roomId, dto.body, dto.senderId, dto.createdAt)
                     }
                 }
                 is ExecutionResult.PermanentFailure -> {

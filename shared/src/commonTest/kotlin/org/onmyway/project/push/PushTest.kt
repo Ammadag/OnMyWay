@@ -39,6 +39,7 @@ class PushTest {
         assertNull(notificationTargetFrom(mapOf("type" to "chat", "room_id" to "")))
         assertEquals(NotificationTarget.MyRides, notificationTargetFrom(mapOf("type" to "seat_request", "request_id" to "q")))
         assertEquals(NotificationTarget.MyRides, notificationTargetFrom(mapOf("type" to "booking")))
+        assertEquals(NotificationTarget.Verification, notificationTargetFrom(mapOf("type" to "verification", "verification_id" to "v")))
         assertNull(notificationTargetFrom(mapOf("type" to "something_new")))
         assertNull(notificationTargetFrom(emptyMap()))
     }

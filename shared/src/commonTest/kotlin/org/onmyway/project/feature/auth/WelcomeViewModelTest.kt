@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -65,5 +67,27 @@ class WelcomeViewModelTest {
         assertFalse(vm.uiState.value.isSigningIn)
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals("Couldn't sign in with Google. Please try again.", vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun resumeWhileAccountSheetClosesKeepsSpinnerUntilResult() = runTest(testDispatcher) {
+        val vm = WelcomeViewModel()
+        vm.onIntent(WelcomeUiIntent.GoogleClicked)
+        vm.onIntent(WelcomeUiIntent.ScreenResumed)
+        advanceTimeBy(2_000)
+        assertTrue(vm.uiState.value.isSigningIn)
+
+        vm.onIntent(WelcomeUiIntent.SignInFinished(SignInOutcome.Cancelled))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isSigningIn)
+    }
+
+    @Test
+    fun spinnerClearsWhenNoResultEverArrives() = runTest(testDispatcher) {
+        val vm = WelcomeViewModel()
+        vm.onIntent(WelcomeUiIntent.GoogleClicked)
+        vm.onIntent(WelcomeUiIntent.ScreenResumed)
+        advanceTimeBy(WelcomeViewModel.STALE_SPINNER_MS + 1)
+        assertFalse(vm.uiState.value.isSigningIn)
     }
 }

@@ -117,18 +117,21 @@ class VerificationRepositoryImpl(
             AppResult.Error(AppError.Offline)
         } else {
             val kindStr = kind.name.lowercase()
-            val existing = _verifications.value.firstOrNull { it.kind == kind }
-
-            val existingId = if (existing != null && (existing.status == VerificationStatus.DRAFT || existing.status == VerificationStatus.REJECTED)) {
-                existing.id
-            } else null
+            val existing = _verifications.value.firstOrNull {
+                it.kind == kind && (kind != VerificationKind.VEHICLE || it.vehicleId == vehicleId)
+            }
+            val editable = existing == null ||
+                existing.status == VerificationStatus.DRAFT || existing.status == VerificationStatus.REJECTED
+            if (!editable) {
+                return AppResult.Error(AppError.Validation(mapOf("verification" to "This is already submitted.")))
+            }
 
             remote.submit(
                 kind = kindStr,
                 status = "submitted",
                 documentPaths = documentPaths,
                 vehicleId = vehicleId,
-                existingId = existingId,
+                existingId = existing?.id,
             )
             refresh()
             AppResult.Success(Unit)
@@ -143,14 +146,13 @@ class VerificationRepositoryImpl(
             AppResult.Error(AppError.Offline)
         } else {
             val dto = InsertVehicleDto(
-                id = vehicle.id,
                 makeModel = vehicle.makeModel,
                 color = vehicle.color,
                 registrationNumber = vehicle.registrationNumber,
                 seatsTotal = vehicle.seatsTotal,
                 acAvailable = vehicle.acAvailable,
             )
-            val saved = remote.saveVehicle(dto)
+            val saved = remote.saveVehicle(vehicle.id, dto)
             refresh()
             AppResult.Success(saved.id)
         }

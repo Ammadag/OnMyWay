@@ -15,17 +15,21 @@ import org.onmyway.project.domain.model.VerificationKind
 import org.onmyway.project.domain.model.VerificationStatus
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.ProfileRepository
+import org.onmyway.project.domain.repository.ReviewRepository
 import org.onmyway.project.domain.repository.VerificationRepository
 
 class ProfileViewModel(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val verificationRepository: VerificationRepository,
+    private val reviewRepository: ReviewRepository,
 ) : MviViewModel<ProfileUiState, ProfileUiIntent, ProfileUiEffect>(
     initialState = ProfileUiState(
         steps = buildDefaultSteps(null, emptyList()),
     )
 ) {
+    private var resumedOnce = false
+
     init {
         viewModelScope.launch {
             authRepository.session.collectLatest { session ->
@@ -34,6 +38,10 @@ class ProfileViewModel(
                     viewModelScope.launch {
                         profileRepository.refreshProfile(userId)
                         verificationRepository.refresh()
+                    }
+                    viewModelScope.launch {
+                        val reviewer = reviewRepository.isReviewer()
+                        setState { copy(isReviewer = reviewer) }
                     }
                     combine(
                         profileRepository.observeProfile(userId),
@@ -70,6 +78,7 @@ class ProfileViewModel(
     override fun onIntent(intent: ProfileUiIntent) {
         when (intent) {
             is ProfileUiIntent.AddStepClicked -> sendEffect(ProfileUiEffect.OpenVerificationCenter)
+            ProfileUiIntent.ReviewQueueClicked -> sendEffect(ProfileUiEffect.OpenReviewQueue)
             ProfileUiIntent.PrivacyClicked -> {
                 // TODO(feature-profile): privacy policy
             }
@@ -83,6 +92,20 @@ class ProfileViewModel(
             }
             ProfileUiIntent.ErrorDismissed -> {
                 setState { copy(errorMessage = null) }
+            }
+            ProfileUiIntent.ScreenResumed -> {
+                // The first resume is the screen opening; init already loads then.
+                if (!resumedOnce) {
+                    resumedOnce = true
+                } else {
+                    val userId = authRepository.currentUserId()
+                    if (userId != null) {
+                        viewModelScope.launch {
+                            profileRepository.refreshProfile(userId)
+                            verificationRepository.refresh()
+                        }
+                    }
+                }
             }
         }
     }

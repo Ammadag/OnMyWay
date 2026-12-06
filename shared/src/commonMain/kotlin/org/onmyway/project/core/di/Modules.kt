@@ -28,6 +28,10 @@ import org.onmyway.project.data.remote.VerificationRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseVerificationRemoteDataSource
 import org.onmyway.project.data.repository.VerificationRepositoryImpl
 import org.onmyway.project.domain.repository.VerificationRepository
+import org.onmyway.project.data.remote.ReviewRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseReviewRemoteDataSource
+import org.onmyway.project.data.repository.ReviewRepositoryImpl
+import org.onmyway.project.domain.repository.ReviewRepository
 import org.onmyway.project.data.repository.AreaRepositoryImpl
 import org.onmyway.project.data.remote.PushRemoteDataSource
 import org.onmyway.project.data.remote.SupabasePushRemoteDataSource
@@ -110,6 +114,10 @@ val repositoryModule = module {
     single<VerificationRemoteDataSource> { SupabaseVerificationRemoteDataSource(get()) }
     single<VerificationRepository> { VerificationRepositoryImpl(get(), get(), get(), get(), get()) }
     single<PhoneRepository> { PhoneRepositoryImpl(get(), get(), get(), get()) }
+
+    // Verification review (reviewers only; the server checks)
+    single<ReviewRemoteDataSource> { SupabaseReviewRemoteDataSource(get()) }
+    single<ReviewRepository> { ReviewRepositoryImpl(get(), get()) }
 
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }

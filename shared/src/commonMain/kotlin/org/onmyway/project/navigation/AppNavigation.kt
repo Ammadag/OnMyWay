@@ -29,6 +29,9 @@ sealed interface Route {
     data object PhoneVerify : Route
 
     @Serializable
+    data object ReviewQueue : Route
+
+    @Serializable
     data class PostDetail(val postId: String) : Route
 
     @Serializable

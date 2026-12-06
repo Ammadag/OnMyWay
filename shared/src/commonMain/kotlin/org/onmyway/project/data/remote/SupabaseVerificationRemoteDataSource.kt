@@ -15,7 +15,7 @@ interface VerificationRemoteDataSource {
         vehicleId: String? = null,
         existingId: String? = null
     )
-    suspend fun saveVehicle(dto: InsertVehicleDto): VehicleDto
+    suspend fun saveVehicle(id: String?, dto: InsertVehicleDto): VehicleDto
 }
 
 class SupabaseVerificationRemoteDataSource(
@@ -60,14 +60,14 @@ class SupabaseVerificationRemoteDataSource(
         }
     }
 
-    override suspend fun saveVehicle(dto: InsertVehicleDto): VehicleDto {
-        return if (dto.id == null) {
+    override suspend fun saveVehicle(id: String?, dto: InsertVehicleDto): VehicleDto {
+        return if (id == null) {
             supabase.postgrest.from("vehicles").insert(dto) {
                 select()
             }.decodeSingle()
         } else {
             supabase.postgrest.from("vehicles").update(dto) {
-                filter { eq("id", dto.id) }
+                filter { eq("id", id) }
                 select()
             }.decodeSingle()
         }

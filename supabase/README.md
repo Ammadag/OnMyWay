@@ -27,6 +27,9 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 10 | `…_10_areas.sql` | `areas` catalogue for pickup / drop-off (read-only for members) |
 | 11 | `…_11_app_lists.sql` | `my_seat_requests`, `my_bookings`, `my_chat_rooms`, `open_request_chat`, `send_chat_message`, `mark_chat_read` |
 | 12 | `…_12_notifications.sql` | `notifications` table + triggers (seat requests, bookings, chat) that feed push notifications |
+| 13 | `…_13_read_receipts.sql` | `my_chat_rooms` returns `other_last_read_at` (read ticks) |
+| 14 | `…_14_verification_review.sql` | `reviewers`, `is_reviewer`, `review_queue`, `review_decide`, reviewer access to `verification-docs`, verification notifications |
+| 15 | `…_15_reviewer_self_review.sql` | `reviewers.can_review_own` (lets a reviewer decide their own items; owner testing only) |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -40,10 +43,23 @@ select proname from pg_proc where pronamespace = 'public'::regnamespace and pron
  ('upsert_my_commute_post','match_feed','approve_seat_request','open_chat_room'); -- 4 rows
 ```
 
-## 2. Reviewing verifications (until there is an admin app)
+## 2. Reviewing verifications
 
-Members submit documents into `verification-docs/<user id>/…` and create a `user_verifications` row with status `submitted`.
-A reviewer opens **Table Editor → user_verifications**, checks the files in **Storage**, and sets `status` to `approved` or `rejected` (with `rejection_reason`). The trigger then updates `profiles.cnic_verified` / `licence_verified` / `phone_verified` / `has_verified_vehicle` automatically. Members cannot change these flags themselves.
+Reviewers use **Profile → Review queue** in the app. It lists submitted items with their photos
+(10-minute signed links) and has Approve / Reject (reason required; the member sees it). Approval flips
+the trust flags through the status trigger; the member gets a push either way. Reviewers cannot decide
+their own items.
+
+Make someone a reviewer (SQL editor; there is no way to do this from the app):
+
+```sql
+insert into public.reviewers (user_id)
+select id from auth.users where email = 'reviewer@example.com';
+```
+
+Remove: `delete from public.reviewers where user_id = '<uuid>';`
+
+Let a reviewer decide their own items (testing only): `update public.reviewers set can_review_own = true where user_id = '<uuid>';`
 
 ## 3. Contract for the app (data layer)
 

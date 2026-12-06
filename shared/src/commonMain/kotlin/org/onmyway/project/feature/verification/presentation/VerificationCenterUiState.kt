@@ -23,6 +23,7 @@ data class VerificationCenterUiState(
     val isSubmitting: Boolean = false,
     val isLoading: Boolean = true,
     val message: String? = null,
+    val dialog: org.onmyway.project.core.presentation.DialogUi? = null,
 )
 
 enum class VerificationStep {

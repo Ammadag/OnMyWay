@@ -52,6 +52,7 @@ class CreatePostViewModel(
         }
 
         if (verificationRepository != null && profileRepository != null && authRepository != null) {
+            viewModelScope.launch { verificationRepository.refresh() }
             viewModelScope.launch {
                 val me = authRepository.currentUserId()
                 if (me != null) {

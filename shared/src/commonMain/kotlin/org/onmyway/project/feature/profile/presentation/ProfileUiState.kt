@@ -9,6 +9,8 @@ data class ProfileUiState(
     val stats: List<Pair<String, String>> = emptyList(),
     val steps: List<VerificationStepUi> = emptyList(),
     val errorMessage: String? = null,
+    /** Shows the Review queue entry. Only true for reviewers (checked on the server). */
+    val isReviewer: Boolean = false,
 )
 
 data class VerificationStepUi(

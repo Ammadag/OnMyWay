@@ -17,6 +17,7 @@ import org.koin.core.component.inject
 import org.onmyway.project.MainActivity
 import org.onmyway.project.R
 import org.onmyway.project.domain.repository.PushRepository
+import org.onmyway.project.domain.repository.VerificationRepository
 import org.onmyway.project.feature.chat.presentation.CurrentChatRoomTracker
 
 import androidx.core.app.Person
@@ -31,12 +32,17 @@ import java.util.ArrayDeque
 class OmwMessagingService : FirebaseMessagingService(), KoinComponent {
     private val pushRepository: PushRepository by inject()
     private val scope: CoroutineScope by inject()
+    private val verificationRepository: VerificationRepository by inject()
 
     override fun onNewToken(token: String) {
         scope.launch { pushRepository.registerToken(token) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // App is open: a review decision should show on Profile / Verification Centre right away.
+        if (message.data["type"] == "verification") {
+            scope.launch { verificationRepository.refresh() }
+        }
         val title = message.notification?.title ?: return
         val body = message.notification?.body.orEmpty()
         if (Build.VERSION.SDK_INT >= 33 &&

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -44,6 +45,7 @@ import org.onmyway.project.core.designsystem.components.DarkHeader
 import org.onmyway.project.core.designsystem.components.IconCircleButton
 import org.onmyway.project.core.designsystem.components.OmwButton
 import org.onmyway.project.core.designsystem.components.OmwCard
+import org.onmyway.project.core.designsystem.components.OmwDialog
 import org.onmyway.project.core.designsystem.components.PrivacyNote
 import org.onmyway.project.core.designsystem.components.Stepper
 import org.onmyway.project.core.designsystem.components.VerificationRow
@@ -67,6 +69,11 @@ fun VerificationCenterRoute(
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.onIntent(VerificationCenterUiIntent.ScreenResumed)
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
@@ -194,6 +201,17 @@ fun VerificationCenterScreen(
                 onSubmit = { draft, photo -> onIntent(VerificationCenterUiIntent.SubmitCar(draft, photo)) },
             )
             else -> {}
+        }
+
+        state.dialog?.let { dialog ->
+            OmwDialog(
+                tone = dialog.tone,
+                title = dialog.title,
+                message = dialog.message,
+                confirmText = dialog.buttonText,
+                onConfirm = { onIntent(VerificationCenterUiIntent.DialogDismissed) },
+                onDismiss = { onIntent(VerificationCenterUiIntent.DialogDismissed) },
+            )
         }
     }
 }

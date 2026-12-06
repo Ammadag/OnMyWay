@@ -9,12 +9,15 @@ sealed interface NotificationTarget {
     data class Chat(val roomId: String) : NotificationTarget
     /** Seat requests and bookings live on My rides. */
     data object MyRides : NotificationTarget
+    /** Verification approved or rejected. */
+    data object Verification : NotificationTarget
 }
 
 /** Maps the notification's data payload (see supabase/README.md, push) to a screen. Null = just open the app. */
 fun notificationTargetFrom(data: Map<String, String?>): NotificationTarget? = when (data["type"]) {
     "chat" -> data["room_id"]?.takeIf { it.isNotBlank() }?.let { NotificationTarget.Chat(it) }
     "seat_request", "booking" -> NotificationTarget.MyRides
+    "verification" -> NotificationTarget.Verification
     else -> null
 }
 

@@ -13,4 +13,6 @@ sealed interface VerificationCenterUiIntent {
     data class SubmitCar(val draft: VehicleDraft, val photoImage: ByteArray) : VerificationCenterUiIntent
 
     data object MessageShown : VerificationCenterUiIntent
+    data object DialogDismissed : VerificationCenterUiIntent
+    data object ScreenResumed : VerificationCenterUiIntent
 }

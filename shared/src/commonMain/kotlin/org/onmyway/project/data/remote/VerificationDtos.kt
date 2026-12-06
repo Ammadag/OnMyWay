@@ -33,7 +33,6 @@ data class VehicleDto(
 
 @Serializable
 data class InsertVehicleDto(
-    val id: String? = null,
     @SerialName("make_model") val makeModel: String,
     val color: String,
     @SerialName("registration_number") val registrationNumber: String,

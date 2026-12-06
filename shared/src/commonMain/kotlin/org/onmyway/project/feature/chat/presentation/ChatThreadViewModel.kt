@@ -36,6 +36,7 @@ class ChatThreadViewModel(
 
     private var currentMessages: List<ChatMessage> = emptyList()
     private var currentMyLastReadAt: kotlin.time.Instant? = null
+    private var otherUserId: String? = null
 
     init {
         pushTokenProvider.clearNotification(roomId)
@@ -59,6 +60,7 @@ class ChatThreadViewModel(
             }.distinctUntilChanged().collectLatest { (room, messages, bookings, incomingReqs, outgoingReqs) ->
                 run {
                     val myUserId = authRepository.currentUserId()
+                    if (room != null) otherUserId = room.otherUser.id
                     val isConfirmed = bookings.any { it.roomId == roomId && it.status == BookingStatus.CONFIRMED }
                     val isPending = !isConfirmed && (
                         incomingReqs.any { it.roomId == roomId && it.status == SeatRequestStatus.PENDING } ||
@@ -199,8 +201,10 @@ class ChatThreadViewModel(
             ChatThreadUiIntent.MessageShown -> setState { copy(message = null) }
             ChatThreadUiIntent.Poll -> viewModelScope.launch { chatRepository.refreshMessages(roomId) }
             is ChatThreadUiIntent.ReportSubmitted -> {
-                val otherId = currentMessages.firstOrNull { m -> m.senderId != authRepository.currentUserId() }?.senderId
-                if (otherId != null) {
+                val otherId = otherUserId
+                if (otherId == null) {
+                    setState { copy(message = "Still loading this chat. Try again in a moment.") }
+                } else {
                     viewModelScope.launch {
                         when (val res = safetyRepository.reportUser(otherId, currentState.header?.postId, null, intent.reason, intent.details)) {
                             is AppResult.Success -> setState { copy(message = "Report submitted. Thank you.") }
@@ -210,8 +214,10 @@ class ChatThreadViewModel(
                 }
             }
             ChatThreadUiIntent.BlockSubmitted -> {
-                val otherId = currentMessages.firstOrNull { m -> m.senderId != authRepository.currentUserId() }?.senderId
-                if (otherId != null) {
+                val otherId = otherUserId
+                if (otherId == null) {
+                    setState { copy(message = "Still loading this chat. Try again in a moment.") }
+                } else {
                     viewModelScope.launch {
                         when (val res = safetyRepository.blockUser(otherId)) {
                             is AppResult.Success -> {
