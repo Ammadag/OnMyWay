@@ -80,6 +80,7 @@ private class FakeChatRepo : ChatRepository {
     override fun observeUnreadTotal(): Flow<Int> = flowOf(0)
     override suspend fun refreshRooms(): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun refreshMessages(roomId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun loadOlder(roomId: String): AppResult<Boolean> = AppResult.Success(false)
     override suspend fun sendMessage(roomId: String, body: String): AppResult<String> = AppResult.Success("m1")
     override suspend fun retryMessage(messageId: String): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun markRead(roomId: String): AppResult<Unit> = AppResult.Success(Unit)

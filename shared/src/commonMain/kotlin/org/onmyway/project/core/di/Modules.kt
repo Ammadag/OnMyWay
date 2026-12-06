@@ -18,6 +18,10 @@ import org.onmyway.project.data.remote.SupabaseCommutePostRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseMatchingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
+import org.onmyway.project.data.remote.SafetyRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseSafetyRemoteDataSource
+import org.onmyway.project.data.repository.SafetyRepositoryImpl
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.data.repository.AreaRepositoryImpl
 import org.onmyway.project.data.remote.PushRemoteDataSource
 import org.onmyway.project.data.remote.SupabasePushRemoteDataSource
@@ -91,6 +95,10 @@ val repositoryModule = module {
     // Chat Data
     single<ChatRemoteDataSource> { SupabaseChatRemoteDataSource(get()) }
     single<ChatRepository> { ChatRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), Clock.System) }
+
+    // Safety Data
+    single<SafetyRemoteDataSource> { SupabaseSafetyRemoteDataSource(get()) }
+    single<SafetyRepository> { SafetyRepositoryImpl(get(), get(), get()) }
 
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }

@@ -19,6 +19,10 @@ import org.onmyway.project.R
 import org.onmyway.project.domain.repository.PushRepository
 import org.onmyway.project.feature.chat.presentation.CurrentChatRoomTracker
 
+import androidx.core.app.Person
+import org.onmyway.project.core.push.ChatNotificationHistory
+import java.util.ArrayDeque
+
 /**
  * Receives Firebase messages.
  * - App in background: Android shows the notification itself; tapping it opens MainActivity with the data as extras.
@@ -43,7 +47,8 @@ class OmwMessagingService : FirebaseMessagingService(), KoinComponent {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             message.data.forEach { (key, value) -> putExtra(key, value) }
         }
-        val group = message.data["room_id"] ?: message.data["request_id"] ?: message.data["booking_id"]
+        val roomId = message.data["room_id"]
+        val group = roomId ?: message.data["request_id"] ?: message.data["booking_id"]
         
         if (group != null && group == CurrentChatRoomTracker.currentRoomId.value) {
             return
@@ -53,16 +58,41 @@ class OmwMessagingService : FirebaseMessagingService(), KoinComponent {
         val pendingIntent = PendingIntent.getActivity(
             this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(this, NotificationChannels.DEFAULT)
+
+        val builder = NotificationCompat.Builder(this, NotificationChannels.DEFAULT)
             .setSmallIcon(R.drawable.ic_stat_omw)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
-            .build()
-        // Same tag as the server uses, so new chat messages replace the previous one for that room.
-        NotificationManagerCompat.from(this).notify(group, 0, notification)
+
+        if (roomId != null) {
+            val history = ChatNotificationHistory.histories.getOrPut(roomId) { ArrayDeque() }
+            synchronized(history) {
+                history.addLast(body)
+                while (history.size > 5) {
+                    history.removeFirst()
+                }
+            }
+
+            val userPerson = Person.Builder().setName("Me").build()
+            val senderPerson = Person.Builder().setName(title).build()
+
+            val messagingStyle = NotificationCompat.MessagingStyle(userPerson)
+                .setConversationTitle(title)
+
+            synchronized(history) {
+                history.forEach { msg ->
+                    messagingStyle.addMessage(msg, System.currentTimeMillis(), senderPerson)
+                }
+            }
+
+            builder.setStyle(messagingStyle)
+        } else {
+            builder.setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+
+        NotificationManagerCompat.from(this).notify(group, 0, builder.build())
     }
 }

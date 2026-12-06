@@ -22,10 +22,13 @@ import org.onmyway.project.domain.model.OwnerSummary
 import org.onmyway.project.domain.model.SeatRequest
 import org.onmyway.project.domain.model.SessionState
 import org.onmyway.project.domain.model.SyncStatus
+import org.onmyway.project.domain.model.ReportReason
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
+import org.onmyway.project.domain.service.PushTokenProvider
 import org.onmyway.project.feature.chat.presentation.ChatThreadUiIntent
 import org.onmyway.project.feature.chat.presentation.ChatThreadViewModel
 
@@ -52,6 +55,17 @@ private class FakeBookingRepo : BookingRepository {
     override suspend fun cancel(bookingId: String): AppResult<Unit> = AppResult.Success(Unit)
 }
 
+private class FakeSafetyRepo : SafetyRepository {
+    override suspend fun reportUser(reportedUserId: String, postId: String?, messageId: String?, reason: ReportReason, details: String?): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun blockUser(blockedUserId: String): AppResult<Unit> = AppResult.Success(Unit)
+}
+
+private class FakePushTokenProvider : PushTokenProvider {
+    override val platform: String = "test"
+    override suspend fun currentToken(): String? = null
+    override fun clearNotification(tag: String) {}
+}
+
 private class FakeChatRepo(val now: Instant) : ChatRepository {
     var sentMessageText: String? = null
 
@@ -63,6 +77,8 @@ private class FakeChatRepo(val now: Instant) : ChatRepository {
         lastMessagePreview = "Hello",
         lastMessageFromMe = false,
         lastMessageAt = now,
+        myLastReadAt = now,
+        otherLastReadAt = now,
         unreadCount = 0,
         createdAt = now,
     )
@@ -77,6 +93,7 @@ private class FakeChatRepo(val now: Instant) : ChatRepository {
     override fun observeUnreadTotal(): Flow<Int> = flowOf(0)
     override suspend fun refreshRooms(): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun refreshMessages(roomId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun loadOlder(roomId: String): AppResult<Boolean> = AppResult.Success(false)
     override suspend fun sendMessage(roomId: String, body: String): AppResult<String> {
         sentMessageText = body
         return AppResult.Success("m2")
@@ -108,13 +125,15 @@ class ChatThreadViewModelTest {
         val chatRepo = FakeChatRepo(now)
         val bookingRepo = FakeBookingRepo()
         val seatReqRepo = FakeSeatRequestRepo()
+        val safetyRepo = FakeSafetyRepo()
         val authRepo = FakeAuthRepo()
-        val vm = ChatThreadViewModel("room-1", chatRepo, bookingRepo, seatReqRepo, authRepo)
+        val pushProvider = FakePushTokenProvider()
+        val vm = ChatThreadViewModel("room-1", chatRepo, bookingRepo, seatReqRepo, safetyRepo, authRepo, pushProvider)
 
         testScheduler.advanceUntilIdle()
 
         assertEquals("Ali S.", vm.uiState.value.header?.name)
-        assertEquals(2, vm.uiState.value.items.size)
+        assertEquals(3, vm.uiState.value.items.size)
 
         vm.onIntent(ChatThreadUiIntent.DraftChanged("See you at 8!"))
         vm.onIntent(ChatThreadUiIntent.SendClicked)

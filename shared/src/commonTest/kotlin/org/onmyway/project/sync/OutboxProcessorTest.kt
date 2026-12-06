@@ -58,6 +58,13 @@ private class FakeSyncOutboxDao : SyncOutboxDao {
             }
         }
     }
+    override suspend fun retryAllRetryableNow(type: SyncEntityType, now: Instant) {
+        items.forEachIndexed { i, item ->
+            if (item.entityType == type && item.status == OutboxStatus.FAILED_RETRYABLE) {
+                items[i] = item.copy(nextAttemptAt = now)
+            }
+        }
+    }
     override suspend fun deleteFailedFor(entityId: String) {
         items.removeAll { it.entityId == entityId && it.status == OutboxStatus.FAILED_PERMANENT }
     }

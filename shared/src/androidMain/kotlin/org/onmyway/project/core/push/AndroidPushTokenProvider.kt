@@ -7,6 +7,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.onmyway.project.domain.service.PushTokenProvider
 import kotlin.coroutines.resume
 
+object ChatNotificationHistory {
+    val histories = java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<String>>()
+}
+
 /** Firebase Cloud Messaging token. Null when Firebase is not configured (no google-services.json). */
 class AndroidPushTokenProvider(
     private val context: Context,
@@ -23,6 +27,7 @@ class AndroidPushTokenProvider(
     }
 
     override fun clearNotification(tag: String) {
+        ChatNotificationHistory.histories.remove(tag)
         androidx.core.app.NotificationManagerCompat.from(context).cancel(tag, 0)
     }
 }

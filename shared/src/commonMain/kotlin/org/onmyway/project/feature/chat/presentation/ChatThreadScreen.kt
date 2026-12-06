@@ -71,6 +71,7 @@ import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.service.PushTokenProvider
 
 @Composable
@@ -78,14 +79,15 @@ fun ChatThreadRoute(
     roomId: String,
     onBack: () -> Unit,
     onOpenPost: (String) -> Unit,
-    onOpenReport: () -> Unit,
+    onOpenReport: () -> Unit = {},
     chatRepository: ChatRepository = koinInject(),
     bookingRepository: BookingRepository = koinInject(),
     seatRequestRepository: SeatRequestRepository = koinInject(),
+    safetyRepository: SafetyRepository = koinInject(),
     authRepository: AuthRepository = koinInject(),
     pushTokenProvider: PushTokenProvider = koinInject(),
     viewModel: ChatThreadViewModel = viewModel {
-        ChatThreadViewModel(roomId, chatRepository, bookingRepository, seatRequestRepository, authRepository, pushTokenProvider)
+        ChatThreadViewModel(roomId, chatRepository, bookingRepository, seatRequestRepository, safetyRepository, authRepository, pushTokenProvider)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -135,6 +137,7 @@ fun ChatThreadScreen(
     val type = OmwTheme.type
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    var showReportSheet by remember { mutableStateOf(false) }
     val isFirstLoad = remember { androidx.compose.runtime.mutableStateOf(true) }
     val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
@@ -243,13 +246,20 @@ fun ChatThreadScreen(
 
                         Spacer(modifier = Modifier.width(10.dp))
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(text = header?.name ?: "Chat", style = type.bodyStrongL, color = colors.onInk)
                             if (header != null) {
                                 Text(text = header.roleLine, style = type.label, color = colors.onInkMuted)
                             }
                         }
                     }
+
+                    IconCircleButton(
+                        icon = OmwIcons.Shield,
+                        onClick = { showReportSheet = true },
+                        contentDescription = "Report or Block",
+                        onDark = true,
+                    )
 
                     // TODO(Batch 2): Un-hide Report/Block button here when ready
                 }
@@ -416,6 +426,20 @@ fun ChatThreadScreen(
                     placeholder = placeholder,
                 )
             }
+        }
+
+        if (showReportSheet) {
+            ReportBlockSheet(
+                onDismiss = { showReportSheet = false },
+                onReport = { reason, details ->
+                    showReportSheet = false
+                    onIntent(ChatThreadUiIntent.ReportSubmitted(reason, details))
+                },
+                onBlock = {
+                    showReportSheet = false
+                    onIntent(ChatThreadUiIntent.BlockSubmitted)
+                }
+            )
         }
     }
 }

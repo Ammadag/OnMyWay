@@ -19,6 +19,7 @@ import org.onmyway.project.domain.model.SyncStatus
 import org.onmyway.project.domain.repository.AuthRepository
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.service.PushTokenProvider
 
@@ -27,6 +28,7 @@ class ChatThreadViewModel(
     private val chatRepository: ChatRepository,
     private val bookingRepository: BookingRepository,
     private val seatRequestRepository: SeatRequestRepository,
+    private val safetyRepository: SafetyRepository,
     private val authRepository: AuthRepository,
     private val pushTokenProvider: PushTokenProvider,
     private val clock: Clock = Clock.System,
@@ -196,6 +198,31 @@ class ChatThreadViewModel(
             }
             ChatThreadUiIntent.MessageShown -> setState { copy(message = null) }
             ChatThreadUiIntent.Poll -> viewModelScope.launch { chatRepository.refreshMessages(roomId) }
+            is ChatThreadUiIntent.ReportSubmitted -> {
+                val otherId = currentMessages.firstOrNull { m -> m.senderId != authRepository.currentUserId() }?.senderId
+                if (otherId != null) {
+                    viewModelScope.launch {
+                        when (val res = safetyRepository.reportUser(otherId, currentState.header?.postId, null, intent.reason, intent.details)) {
+                            is AppResult.Success -> setState { copy(message = "Report submitted. Thank you.") }
+                            is AppResult.Error -> setState { copy(message = res.error.toUserMessage()) }
+                        }
+                    }
+                }
+            }
+            ChatThreadUiIntent.BlockSubmitted -> {
+                val otherId = currentMessages.firstOrNull { m -> m.senderId != authRepository.currentUserId() }?.senderId
+                if (otherId != null) {
+                    viewModelScope.launch {
+                        when (val res = safetyRepository.blockUser(otherId)) {
+                            is AppResult.Success -> {
+                                setState { copy(message = "Member blocked.") }
+                                sendEffect(ChatThreadUiEffect.Back)
+                            }
+                            is AppResult.Error -> setState { copy(message = res.error.toUserMessage()) }
+                        }
+                    }
+                }
+            }
             ChatThreadUiIntent.LoadOlder -> {
                 if (!currentState.isLoadingOlder && currentState.hasMoreOlder) {
                     setState { copy(isLoadingOlder = true) }
