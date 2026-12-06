@@ -22,6 +22,10 @@ import org.onmyway.project.data.remote.SafetyRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSafetyRemoteDataSource
 import org.onmyway.project.data.repository.SafetyRepositoryImpl
 import org.onmyway.project.domain.repository.SafetyRepository
+import org.onmyway.project.data.remote.VerificationRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseVerificationRemoteDataSource
+import org.onmyway.project.data.repository.VerificationRepositoryImpl
+import org.onmyway.project.domain.repository.VerificationRepository
 import org.onmyway.project.data.repository.AreaRepositoryImpl
 import org.onmyway.project.data.remote.PushRemoteDataSource
 import org.onmyway.project.data.remote.SupabasePushRemoteDataSource
@@ -99,6 +103,10 @@ val repositoryModule = module {
     // Safety Data
     single<SafetyRemoteDataSource> { SupabaseSafetyRemoteDataSource(get()) }
     single<SafetyRepository> { SafetyRepositoryImpl(get(), get(), get()) }
+
+    // Verification Data
+    single<VerificationRemoteDataSource> { SupabaseVerificationRemoteDataSource(get()) }
+    single<VerificationRepository> { VerificationRepositoryImpl(get(), get(), get(), get(), get()) }
 
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }
