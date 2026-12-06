@@ -28,6 +28,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -113,6 +117,7 @@ fun ChatThreadRoute(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChatThreadScreen(
     state: ChatThreadUiState,
@@ -124,6 +129,7 @@ fun ChatThreadScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     val isFirstLoad = remember { androidx.compose.runtime.mutableStateOf(true) }
+    val clipboardManager = LocalClipboardManager.current
 
     // Keep the newest message in view when one is sent or received.
     val lastItemKey = (state.items.lastOrNull() as? ChatItemUi.Message)?.id
@@ -248,16 +254,39 @@ fun ChatThreadScreen(
                     items(state.items) { item ->
                         when (item) {
                             is ChatItemUi.System -> SystemPill(text = item.text)
+                            is ChatItemUi.DateSeparator -> SystemPill(text = item.label, modifier = Modifier.padding(vertical = 4.dp))
+                            is ChatItemUi.UnreadDivider -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                ) {
+                                    Box(modifier = Modifier.weight(1f).height(1.dp).background(colors.lime))
+                                    Text(
+                                        text = if (item.count == 1) "1 new message" else "${item.count} new messages",
+                                        style = type.label,
+                                        color = colors.lime,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
+                                    Box(modifier = Modifier.weight(1f).height(1.dp).background(colors.lime))
+                                }
+                            }
                             is ChatItemUi.Message -> {
                                 val align = if (item.mine) Alignment.End else Alignment.Start
+                                val bubbleMod = Modifier.combinedClickable(
+                                    onClick = { 
+                                        if (item.clickable) onIntent(ChatThreadUiIntent.MessageTapped(item.id)) 
+                                    },
+                                    onLongClick = {
+                                        clipboardManager.setText(AnnotatedString(item.text))
+                                    }
+                                )
+
                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onIntent(ChatThreadUiIntent.MessageTapped(item.id)) },
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = align,
                                 ) {
-                                    MessageBubble(text = item.text, mine = item.mine)
-                                    MessageMeta(text = item.meta, mine = item.mine)
+                                    MessageBubble(text = item.text, mine = item.mine, modifier = bubbleMod)
+                                    MessageMeta(time = item.time, mine = item.mine, tick = item.tick)
                                 }
                             }
                         }

@@ -18,6 +18,7 @@ data class ChatRoomEntity(
     val lastMessageSenderId: String?,
     val lastMessageAt: Instant?,
     val myLastReadAt: Instant?,
+    val otherLastReadAt: Instant?,
     val unreadCount: Int,
     val createdAt: Instant,
 )

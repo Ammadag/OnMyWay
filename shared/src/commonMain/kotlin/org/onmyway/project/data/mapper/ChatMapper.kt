@@ -22,6 +22,7 @@ fun ChatRoomDto.toEntity(): ChatRoomEntity = ChatRoomEntity(
     lastMessageSenderId = lastMessageSenderId,
     lastMessageAt = lastMessageAt,
     myLastReadAt = myLastReadAt,
+    otherLastReadAt = otherLastReadAt,
     unreadCount = unreadCount,
     createdAt = createdAt,
 )
@@ -46,6 +47,8 @@ fun ChatRoomEntity.toDomain(currentUserId: String?): ChatRoom {
         lastMessagePreview = lastMessageBody,
         lastMessageFromMe = lastFromMe,
         lastMessageAt = lastMessageAt,
+        myLastReadAt = myLastReadAt,
+        otherLastReadAt = otherLastReadAt,
         unreadCount = unreadCount,
         createdAt = createdAt,
     )

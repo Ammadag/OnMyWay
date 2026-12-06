@@ -19,6 +19,28 @@ data class ChatHeaderUi(
 )
 
 sealed interface ChatItemUi {
-    data class System(val text: String) : ChatItemUi
-    data class Message(val id: String, val text: String, val mine: Boolean, val meta: String) : ChatItemUi
+    val key: String
+    data class DateSeparator(val label: String) : ChatItemUi {
+        override val key = "sep-$label"
+    }
+    data class UnreadDivider(val count: Int) : ChatItemUi {
+        override val key = "unread-$count"
+    }
+    data class System(val text: String) : ChatItemUi {
+        override val key = "sys-$text"
+    }
+    data class Message(
+        val id: String, 
+        val text: String, 
+        val mine: Boolean, 
+        val time: String, 
+        val tick: MessageTick,
+        val clickable: Boolean
+    ) : ChatItemUi {
+        override val key = id
+    }
+}
+
+enum class MessageTick {
+    NONE, PENDING, FAILED, BLOCKED, SENT, READ
 }

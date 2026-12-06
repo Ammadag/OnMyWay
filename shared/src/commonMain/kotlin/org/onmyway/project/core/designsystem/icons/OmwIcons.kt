@@ -238,6 +238,24 @@ object OmwIcons {
         }
     }
 
+    val CheckDouble: ImageVector by lazy {
+        vector("CheckDouble") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(18f, 6f)
+                lineTo(7f, 17f)
+                lineTo(2f, 12f)
+                moveTo(22f, 6f)
+                lineTo(11f, 17f)
+                lineTo(8f, 14f)
+            }
+        }
+    }
+
     val Clock: ImageVector by lazy {
         vector("Clock") {
             path(

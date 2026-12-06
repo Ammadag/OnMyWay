@@ -43,3 +43,60 @@ This brief contains instructions for completing Batch 2 of the Chat UX improveme
 ## Contracts and Dependencies
 - The `my_chat_rooms` table and DTOs already have `other_last_read_at` from migration 13.
 - Ensure any UI updates observe the local Room database, avoiding direct dependence on Realtime events.
+
+---
+
+## Contracts (added by Claude — read before coding; these override anything vague above)
+
+**Guard rules:** work only in this repo; never delete/move files you did not create; `git status --short` before each commit must show
+no `D` lines for files you didn't create. Commit message format: `chat: batch 2 phase N — <summary>` (no code fences in messages).
+After each phase run `./gradlew :androidApp:assembleDebug :shared:compileKotlinIosArm64 :shared:testAndroidHostTest`.
+A phase is done only when its commit exists in `git log`.
+
+**Read receipts data (Phase 1 needs this first)**
+- `ChatRoomDto.otherLastReadAt` already exists. Add `otherLastReadAt: Instant?` to `ChatRoomEntity` (nullable) and to domain `ChatRoom`;
+  map it in `ChatMapper`. Room: `version = 5`, `AutoMigration(from = 4, to = 5)`, commit `shared/schemas/.../5.json`.
+  In `ChatRepositoryImpl.refreshRooms` keep the server's `otherLastReadAt` (the local-read merge only touches `myLastReadAt`/`unreadCount`).
+- Tick rule for my message: PENDING → clock icon "Sending…"; FAILED → "Not sent – tap to retry"; BLOCKED → "You can't message this member";
+  SYNCED and `sentAt <= otherLastReadAt` → ✓✓ in `colors.lime` ("Read"); otherwise SYNCED → single ✓ ("Sent"). No "delivered" state.
+- Realtime already delivers `chat_room_members Update` when the other person reads → `refreshRooms()` updates ticks.
+
+**Thread list model**: build `ChatItemUi` as: `DateSeparator(label)` before the first message of each local day (Today / Yesterday / weekday
+within 6 days / "3 Dec" / "3 Dec 2025" if another year), `UnreadDivider(count)` before the first incoming message newer than the
+`myLastReadAt` captured when the screen opened (computed once on open, cleared when the user sends), then messages. Bubble meta = time only
+(`formatChatTime` → use a time-only helper that respects `is24HourFormat()`). Use stable `key`s in `LazyColumn` (message id / "sep-<date>").
+
+**Long-press copy**: `combinedClickable(onLongClick = …)` on the bubble only → copy via `LocalClipboardManager` → snackbar "Copied".
+Only FAILED/BLOCKED bubbles get `onClick` (retry for FAILED). No row-wide clickable.
+
+**Composer**: `BasicTextField` with `maxLines = 5`, height wraps content (min 52.dp); send button disabled + dimmed when `draft.isBlank()`.
+Quick replies only when the header's `rideStatus == "Confirmed"`.
+
+**"↓ new messages" button**: visible when the last item is not visible and a new incoming message arrived after the user scrolled up;
+shows the count; tap → animate to bottom.
+
+**Chats tab badge**: `ChatRepository.observeUnreadTotal()` → pass the count into `FloatingBottomBar` (badge dot with number on the Chats item,
+"9+" above 9). Wire it in `AppNavHost` (inject `ChatRepository` there is fine).
+
+**Chat list**: unread rows → name + last message in `bodyStrong`/`text` colour; pull-to-refresh with `PullToRefreshBox` → `ChatListUiIntent.Refresh`.
+
+**Header tap**: tap the name/avatar → `RideContextClicked` when `postId != null` (opens post); avatar tone = Lime if the room's post is a ride offer
+by the other member, else Violet (fall back to the current hash rule when unknown).
+
+**Load older (Phase 4)**: `ChatRemoteDataSource.messagesBefore(roomId, before: Instant, limit = 50)` (same select + `lt("created_at", before)`),
+`ChatRepository.loadOlder(roomId): AppResult<Boolean>` (false = nothing more). Trigger when the first item becomes visible; show a small spinner row;
+keep scroll position (`LazyListState` index + offset) after prepend.
+
+**Offline ordering (Phase 4)**: when `ChatExecutor` marks a message SYNCED, keep `sentAt` = the local time if the server time is within 2 minutes;
+otherwise use server time. (Prevents jumps on normal sends.)
+
+**Stacked notifications (Phase 5, Android)**: in `OmwMessagingService` for `type == chat` use `NotificationCompat.MessagingStyle` with a
+`Person` = sender short name (the push title); keep the last 5 lines per room in memory (`ConcurrentHashMap<roomId, ArrayDeque<String>>`),
+same tag = room id; clear that room's lines when the thread opens (`clearNotification`).
+
+**Report / Block sheet (Phase 5)**: re-enable the 🛡 button. Bottom sheet with: "Report" (reasons = `unsafe_driving`, `harassment`, `no_show`, `fake_profile`, `payment_pressure`, `other`, shown as friendly labels;
+optional details ≤ 1000 chars) → insert into `reports {reported_user_id, post_id?, chat_message_id?, reason, details}`; "Block" → confirm dialog
+→ insert into `blocks {blocked_id}`; after blocking: snackbar, go back, refresh rooms. Both online-only (`AppError.Offline` when offline).
+Put calls in a new `SafetyRepository` (domain interface + `SafetyRepositoryImpl` + remote data source), not in the ViewModel.
+
+**Skip**: typing indicator (item 19) — not in this batch.

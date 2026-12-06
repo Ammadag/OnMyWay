@@ -10,6 +10,8 @@ data class ChatRoom(
     val lastMessagePreview: String?,
     val lastMessageFromMe: Boolean,
     val lastMessageAt: Instant?,
+    val myLastReadAt: Instant?,
+    val otherLastReadAt: Instant?,
     val unreadCount: Int,
     val createdAt: Instant,
 )

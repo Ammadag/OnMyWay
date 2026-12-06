@@ -95,7 +95,39 @@ fun formatChatTime(at: Instant, now: Instant, tz: TimeZone = TimeZone.currentSys
         daysDiff in 2..6 -> atLocal.dayOfWeek.shortName()
         else -> {
             val monthStr = atLocal.month.name.lowercase().take(3).replaceFirstChar { it.uppercase() }
-            "${atLocal.day} $monthStr"
+            "${atLocal.dayOfMonth} $monthStr"
+        }
+    }
+}
+
+fun formatChatTimeOnly(at: Instant, tz: TimeZone = TimeZone.currentSystemDefault()): String {
+    val atLocal = at.toLocalDateTime(tz)
+    return if (is24HourFormat()) {
+        "${atLocal.hour.toString().padStart(2, '0')}:${atLocal.minute.toString().padStart(2, '0')}"
+    } else {
+        atLocal.time.formatAmPm()
+    }
+}
+
+fun formatChatDateSeparator(at: Instant, now: Instant, tz: TimeZone = TimeZone.currentSystemDefault()): String {
+    val atLocal = at.toLocalDateTime(tz)
+    val nowLocal = now.toLocalDateTime(tz)
+
+    val atDate = atLocal.date
+    val nowDate = nowLocal.date
+    val daysDiff = (nowDate.toEpochDays() - atDate.toEpochDays())
+
+    return when {
+        daysDiff == 0L -> "Today"
+        daysDiff == 1L -> "Yesterday"
+        daysDiff in 2..6 -> atLocal.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
+        else -> {
+            val monthStr = atLocal.month.name.lowercase().take(3).replaceFirstChar { it.uppercase() }
+            if (atLocal.year == nowLocal.year) {
+                "${atLocal.day} $monthStr"
+            } else {
+                "${atLocal.day} $monthStr ${atLocal.year}"
+            }
         }
     }
 }

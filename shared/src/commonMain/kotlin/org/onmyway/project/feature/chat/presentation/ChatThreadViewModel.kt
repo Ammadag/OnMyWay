@@ -8,7 +8,8 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.presentation.MviViewModel
-import org.onmyway.project.core.presentation.formatChatTime
+import org.onmyway.project.core.presentation.formatChatDateSeparator
+import org.onmyway.project.core.presentation.formatChatTimeOnly
 import org.onmyway.project.core.presentation.initialsOf
 import org.onmyway.project.core.presentation.toUserMessage
 import org.onmyway.project.domain.model.BookingStatus
@@ -32,6 +33,7 @@ class ChatThreadViewModel(
 ) : MviViewModel<ChatThreadUiState, ChatThreadUiIntent, ChatThreadUiEffect>(ChatThreadUiState()) {
 
     private var currentMessages: List<ChatMessage> = emptyList()
+    private var currentMyLastReadAt: kotlin.time.Instant? = null
 
     init {
         pushTokenProvider.clearNotification(roomId)
@@ -79,24 +81,61 @@ class ChatThreadViewModel(
 
                     val now = clock.now()
                     val systemItem = ChatItemUi.System("Fuel share is settled between you, outside the app.")
-                    val messageItems = messages.map { msg ->
-                        val mine = myUserId != null && msg.senderId == myUserId
-                        val timeStr = formatChatTime(msg.sentAt, now)
-                        val statusSuffix = if (mine) {
-                            when (msg.syncStatus) {
-                                SyncStatus.PENDING -> " · Sending…"
-                                SyncStatus.FAILED -> " · Not sent – tap to retry"
-                                SyncStatus.CONFLICT -> " · Not sent – tap to retry"
-                                SyncStatus.BLOCKED -> " · You can't message this member"
-                                SyncStatus.SYNCED -> ""
-                            }
-                        } else ""
 
-                        ChatItemUi.Message(
-                            id = msg.id,
-                            text = msg.body,
-                            mine = mine,
-                            meta = timeStr + statusSuffix,
+                    val initialMyLastReadAt = currentMyLastReadAt ?: room?.myLastReadAt
+                    if (currentMyLastReadAt == null && room?.myLastReadAt != null) {
+                        currentMyLastReadAt = room.myLastReadAt
+                    }
+
+                    val outItems = mutableListOf<ChatItemUi>()
+                    outItems.add(systemItem)
+
+                    var lastDateLabel = ""
+                    var unreadDividerInserted = false
+                    val unreadCount = messages.count { msg ->
+                        msg.senderId != myUserId && (initialMyLastReadAt == null || msg.sentAt > initialMyLastReadAt)
+                    }
+
+                    messages.forEach { msg ->
+                        val dateLabel = formatChatDateSeparator(msg.sentAt, now)
+                        if (dateLabel != lastDateLabel) {
+                            outItems.add(ChatItemUi.DateSeparator(dateLabel))
+                            lastDateLabel = dateLabel
+                        }
+
+                        if (!unreadDividerInserted && unreadCount > 0) {
+                            val isUnread = msg.senderId != myUserId && (initialMyLastReadAt == null || msg.sentAt > initialMyLastReadAt)
+                            if (isUnread) {
+                                outItems.add(ChatItemUi.UnreadDivider(unreadCount))
+                                unreadDividerInserted = true
+                            }
+                        }
+
+                        val mine = myUserId != null && msg.senderId == myUserId
+                        val timeStr = formatChatTimeOnly(msg.sentAt)
+                        val tick = if (mine) {
+                            when (msg.syncStatus) {
+                                SyncStatus.PENDING -> MessageTick.PENDING
+                                SyncStatus.FAILED, SyncStatus.CONFLICT -> MessageTick.FAILED
+                                SyncStatus.BLOCKED -> MessageTick.BLOCKED
+                                SyncStatus.SYNCED -> {
+                                    val readTime = room?.otherLastReadAt
+                                    if (readTime != null && msg.sentAt <= readTime) MessageTick.READ else MessageTick.SENT
+                                }
+                            }
+                        } else MessageTick.NONE
+
+                        val clickable = msg.syncStatus == SyncStatus.FAILED || msg.syncStatus == SyncStatus.CONFLICT
+
+                        outItems.add(
+                            ChatItemUi.Message(
+                                id = msg.id,
+                                text = msg.body,
+                                mine = mine,
+                                time = timeStr,
+                                tick = tick,
+                                clickable = clickable
+                            )
                         )
                     }
 
@@ -115,7 +154,7 @@ class ChatThreadViewModel(
                     setState {
                         copy(
                             header = headerUi,
-                            items = listOf(systemItem) + messageItems,
+                            items = outItems,
                             isLoading = false,
                         )
                     }
