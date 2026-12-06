@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -75,6 +78,7 @@ fun ChatListRoute(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(
     state: ChatListUiState,
@@ -97,74 +101,86 @@ fun ChatListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = colors.background,
     ) { paddingValues ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = state.isLoading && state.rooms.isNotEmpty(),
+            onRefresh = { onIntent(ChatListUiIntent.Refresh) },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = Spacing.bottomBarClearance),
+                .padding(paddingValues),
         ) {
-            DarkHeader(spacing = 16.dp) {
-                Text(text = "Messages", style = type.titleL, color = colors.onInk)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = "Connect with commuters on your route", style = type.label, color = colors.onInkMuted)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (state.isLoading && state.rooms.isEmpty()) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.CircularProgressIndicator(color = colors.ink)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = Spacing.bottomBarClearance),
+            ) {
+                DarkHeader(spacing = 16.dp) {
+                    Text(text = "Messages", style = type.titleL, color = colors.onInk)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = "Connect with commuters on your route", style = type.label, color = colors.onInkMuted)
                 }
-            } else if (state.rooms.isNotEmpty()) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    state.rooms.forEach { room ->
-                        OmwCard(
-                            padding = PaddingValues(14.dp),
-                            onClick = { onIntent(ChatListUiIntent.RoomClicked(room.roomId)) },
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OmwAvatar(initials = room.initials, size = 44.dp, tone = room.tone)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = room.name, style = type.bodyStrong, color = colors.text)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = room.contextLine, style = type.label, color = colors.textMuted)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = room.lastMessage,
-                                        style = type.body.copy(fontSize = 13.sp),
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = room.time, style = type.caption, color = colors.textMuted)
-                                    if (room.unread > 0) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        OmwPill(text = "${room.unread}", tone = PillTone.Lime)
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (state.isLoading && state.rooms.isEmpty()) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(color = colors.ink)
+                    }
+                } else if (state.rooms.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        state.rooms.forEach { room ->
+                            val isUnread = room.unread > 0
+                            val nameStyle = if (isUnread) type.bodyStrong else type.bodyStrong
+                            val msgStyle = if (isUnread) type.bodyStrong.copy(fontSize = 13.sp) else type.body.copy(fontSize = 13.sp)
+                            val msgColor = if (isUnread) colors.text else colors.textMuted
+
+                            OmwCard(
+                                padding = PaddingValues(14.dp),
+                                onClick = { onIntent(ChatListUiIntent.RoomClicked(room.roomId)) },
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OmwAvatar(initials = room.initials, size = 44.dp, tone = room.tone)
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(text = room.name, style = nameStyle, color = colors.text)
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(text = room.contextLine, style = type.label, color = colors.textMuted)
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = room.lastMessage,
+                                            style = msgStyle,
+                                            color = msgColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(text = room.time, style = type.caption, color = colors.textMuted)
+                                        if (room.unread > 0) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            OmwPill(text = "${room.unread}", tone = PillTone.Lime)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            } else {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    OmwCard {
-                        Text(
-                            text = "No conversations yet. Message a car owner or rider from their post.",
-                            style = type.body,
-                            color = colors.textMuted,
-                        )
+                } else {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        OmwCard {
+                            Text(
+                                text = "No conversations yet. Message a car owner or rider from their post.",
+                                style = type.body,
+                                color = colors.textMuted,
+                            )
+                        }
                     }
                 }
             }

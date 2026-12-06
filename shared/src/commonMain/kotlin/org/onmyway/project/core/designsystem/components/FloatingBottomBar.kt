@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.onmyway.project.core.designsystem.icons.OmwIcons
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 
@@ -39,6 +40,7 @@ fun FloatingBottomBar(
     selected: TopLevelTab,
     onSelect: (TopLevelTab) -> Unit,
     modifier: Modifier = Modifier,
+    unreadChatsCount: Int = 0,
 ) {
     val colors = OmwTheme.colors
     val type = OmwTheme.type
@@ -91,6 +93,23 @@ fun FloatingBottomBar(
                             style = type.labelStrong,
                             color = colors.onInk,
                         )
+                        
+                        if (tab == TopLevelTab.Chats && unreadChatsCount > 0) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(colors.lime),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (unreadChatsCount > 9) "9+" else unreadChatsCount.toString(),
+                                    style = type.labelStrong.copy(fontSize = 10.sp),
+                                    color = colors.ink
+                                )
+                            }
+                        }
                     }
                 } else {
                     Box(
@@ -101,12 +120,29 @@ fun FloatingBottomBar(
                             .clickable { onSelect(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            modifier = Modifier.size(22.dp),
-                            tint = colors.textMuted,
-                        )
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                modifier = Modifier.size(22.dp).padding(1.dp),
+                                tint = colors.textMuted,
+                            )
+                            if (tab == TopLevelTab.Chats && unreadChatsCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colors.ink),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (unreadChatsCount > 9) "9+" else unreadChatsCount.toString(),
+                                        style = type.labelStrong.copy(fontSize = 9.sp),
+                                        color = colors.lime
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

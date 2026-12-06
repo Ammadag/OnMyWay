@@ -31,6 +31,7 @@ import org.onmyway.project.core.designsystem.components.TopLevelTab
 import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.model.SessionState
 import org.onmyway.project.domain.repository.AuthRepository
+import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.feature.auth.presentation.WelcomeRoute
 import org.onmyway.project.feature.chat.presentation.ChatListRoute
 import org.onmyway.project.feature.chat.presentation.ChatThreadRoute
@@ -48,6 +49,7 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     authRepository: AuthRepository = koinInject(),
+    chatRepository: ChatRepository = koinInject(),
     notificationRouter: NotificationRouter = koinInject(),
     sessionViewModel: AppSessionViewModel = viewModel { AppSessionViewModel(authRepository) },
 ) {
@@ -114,6 +116,8 @@ fun AppNavHost(
     // Keep the last highlighted tab while the bar fades out.
     val tabMemory = remember { TabMemory() }
     if (tab != null) tabMemory.tab = tab
+
+    val unreadChatsCount by chatRepository.observeUnreadTotal().collectAsState(initial = 0)
 
     val colors = OmwTheme.colors
 
@@ -220,6 +224,7 @@ fun AppNavHost(
             FloatingBottomBar(
                 selected = tabMemory.tab,
                 onSelect = { selectedTab -> navigateToTab(navController, selectedTab) },
+                unreadChatsCount = unreadChatsCount
             )
         }
     }
