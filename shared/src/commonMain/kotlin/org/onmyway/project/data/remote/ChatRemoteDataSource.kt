@@ -41,6 +41,7 @@ data class ChatMessageDto(
 interface ChatRemoteDataSource {
     suspend fun myRooms(): List<ChatRoomDto>
     suspend fun latestMessages(roomId: String, limit: Int = 50): List<ChatMessageDto>
+    suspend fun messagesBefore(roomId: String, before: Instant, limit: Int = 50): List<ChatMessageDto>
     suspend fun send(id: String, roomId: String, body: String): ChatMessageDto
     suspend fun markRead(roomId: String, readAt: Instant)
     suspend fun openRoomForPost(postId: String): String
@@ -58,6 +59,17 @@ class SupabaseChatRemoteDataSource(
         supabase.postgrest.from("chat_messages")
             .select {
                 filter { eq("room_id", roomId) }
+                order("created_at", order = Order.DESCENDING)
+                limit(limit.toLong())
+            }.decodeList()
+
+    override suspend fun messagesBefore(roomId: String, before: Instant, limit: Int): List<ChatMessageDto> =
+        supabase.postgrest.from("chat_messages")
+            .select {
+                filter {
+                    eq("room_id", roomId)
+                    lt("created_at", before)
+                }
                 order("created_at", order = Order.DESCENDING)
                 limit(limit.toLong())
             }.decodeList()

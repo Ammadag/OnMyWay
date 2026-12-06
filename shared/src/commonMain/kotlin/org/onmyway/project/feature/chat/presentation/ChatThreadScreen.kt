@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -165,6 +166,15 @@ fun ChatThreadScreen(
         }
     }
 
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .collect { firstIndex ->
+                if (firstIndex == 0 && state.hasMoreOlder && !state.isLoadingOlder && !state.isLoading && state.items.isNotEmpty()) {
+                    onIntent(ChatThreadUiIntent.LoadOlder)
+                }
+            }
+    }
+
     // Keep the newest message in view when one is sent or received.
     val lastItemKey = (state.items.lastOrNull() as? ChatItemUi.Message)?.id
     LaunchedEffect(state.items.size, lastItemKey) {
@@ -280,6 +290,14 @@ fun ChatThreadScreen(
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (state.isLoadingOlder) {
+                        item(key = "loading_older") {
+                            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), color = colors.ink)
+                            }
+                        }
+                    }
+
                     if (state.isLoading && state.items.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {

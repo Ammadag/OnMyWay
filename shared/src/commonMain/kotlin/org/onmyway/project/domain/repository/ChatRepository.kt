@@ -12,6 +12,7 @@ interface ChatRepository {
     fun observeUnreadTotal(): Flow<Int>
     suspend fun refreshRooms(): AppResult<Unit>
     suspend fun refreshMessages(roomId: String): AppResult<Unit>
+    suspend fun loadOlder(roomId: String): AppResult<Boolean>
     suspend fun sendMessage(roomId: String, body: String): AppResult<String>   // queued; returns message id
     suspend fun retryMessage(messageId: String): AppResult<Unit>
     suspend fun markRead(roomId: String): AppResult<Unit>   // queued

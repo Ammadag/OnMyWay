@@ -5,6 +5,8 @@ data class ChatThreadUiState(
     val items: List<ChatItemUi> = emptyList(),
     val draft: String = "",
     val isLoading: Boolean = true,
+    val isLoadingOlder: Boolean = false,
+    val hasMoreOlder: Boolean = true,
     val quickReplies: List<String> = listOf("Running 5 min late", "At the pickup"),
     val message: String? = null,
 )

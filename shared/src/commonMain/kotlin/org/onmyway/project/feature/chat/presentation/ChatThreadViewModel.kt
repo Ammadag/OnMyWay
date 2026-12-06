@@ -196,6 +196,21 @@ class ChatThreadViewModel(
             }
             ChatThreadUiIntent.MessageShown -> setState { copy(message = null) }
             ChatThreadUiIntent.Poll -> viewModelScope.launch { chatRepository.refreshMessages(roomId) }
+            ChatThreadUiIntent.LoadOlder -> {
+                if (!currentState.isLoadingOlder && currentState.hasMoreOlder) {
+                    setState { copy(isLoadingOlder = true) }
+                    viewModelScope.launch {
+                        when (val res = chatRepository.loadOlder(roomId)) {
+                            is AppResult.Success -> {
+                                setState { copy(isLoadingOlder = false, hasMoreOlder = res.data) }
+                            }
+                            is AppResult.Error -> {
+                                setState { copy(isLoadingOlder = false) }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

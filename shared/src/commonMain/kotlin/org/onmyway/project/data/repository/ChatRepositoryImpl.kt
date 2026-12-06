@@ -94,6 +94,25 @@ class ChatRepositoryImpl(
         AppResult.Error(e.toAppError())
     }
 
+    override suspend fun loadOlder(roomId: String): AppResult<Boolean> = try {
+        val oldestLocal = chatDao.getOldestMessage(roomId)
+        if (oldestLocal == null) {
+            AppResult.Success(false)
+        } else {
+            val dtos = remote.messagesBefore(roomId, before = oldestLocal.sentAt, limit = 50)
+            val entities = dtos.map { it.toEntity() }
+            if (entities.isNotEmpty()) {
+                chatDao.upsertMessages(entities)
+                AppResult.Success(true)
+            } else {
+                AppResult.Success(false)
+            }
+        }
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        AppResult.Error(e.toAppError())
+    }
+
     override suspend fun sendMessage(roomId: String, body: String): AppResult<String> {
         val trimmed = body.trim()
         if (trimmed.isBlank() || trimmed.length > 2000) {

@@ -41,6 +41,9 @@ interface ChatDao {
     @Query("SELECT * FROM chat_messages WHERE roomId = :roomId ORDER BY sentAt ASC")
     fun observeMessages(roomId: String): Flow<List<ChatMessageEntity>>
 
+    @Query("SELECT * FROM chat_messages WHERE roomId = :roomId ORDER BY sentAt ASC LIMIT 1")
+    suspend fun getOldestMessage(roomId: String): ChatMessageEntity?
+
     @Query("SELECT * FROM chat_messages WHERE id = :id")
     suspend fun getMessage(id: String): ChatMessageEntity?
 
