@@ -43,6 +43,7 @@ import org.onmyway.project.feature.post_detail.presentation.PostDetailRoute
 import org.onmyway.project.feature.profile.presentation.ProfileRoute
 import org.onmyway.project.feature.splash.presentation.SplashRoute
 import org.onmyway.project.feature.verification.presentation.VerificationCenterRoute
+import org.onmyway.project.feature.verification.presentation.phone.PhoneVerifyRoute
 import org.onmyway.project.feature.verification.presentation.VerificationCenterScreen
 
 @Composable
@@ -216,7 +217,12 @@ fun AppNavHost(
             composable<Route.VerificationCenter> {
                 VerificationCenterRoute(
                     onBack = { navController.popBackStack() },
-                    onOpenPhoneVerify = { /* Phase 5 */ },
+                    onOpenPhoneVerify = { navController.navigate(Route.PhoneVerify) },
+                )
+            }
+            composable<Route.PhoneVerify> {
+                PhoneVerifyRoute(
+                    onBack = { navController.popBackStack() },
                 )
             }
         }

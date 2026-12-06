@@ -21,6 +21,8 @@ import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
 import org.onmyway.project.data.remote.SafetyRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSafetyRemoteDataSource
 import org.onmyway.project.data.repository.SafetyRepositoryImpl
+import org.onmyway.project.data.repository.PhoneRepositoryImpl
+import org.onmyway.project.domain.repository.PhoneRepository
 import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.data.remote.VerificationRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseVerificationRemoteDataSource
@@ -107,6 +109,7 @@ val repositoryModule = module {
     // Verification Data
     single<VerificationRemoteDataSource> { SupabaseVerificationRemoteDataSource(get()) }
     single<VerificationRepository> { VerificationRepositoryImpl(get(), get(), get(), get(), get()) }
+    single<PhoneRepository> { PhoneRepositoryImpl(get(), get(), get(), get()) }
 
     // Sync & Outbox
     single { OutboxWriter(get(), get(), get(), get()) }
