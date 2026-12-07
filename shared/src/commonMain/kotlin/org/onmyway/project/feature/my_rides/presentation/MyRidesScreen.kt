@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,6 +60,7 @@ import org.onmyway.project.core.designsystem.theme.OmwTheme
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
 
@@ -72,8 +74,9 @@ fun MyRidesRoute(
     seatRequestRepository: SeatRequestRepository = koinInject(),
     bookingRepository: BookingRepository = koinInject(),
     chatRepository: ChatRepository = koinInject(),
+    safetyRepository: SafetyRepository = koinInject(),
     viewModel: MyRidesViewModel = viewModel {
-        MyRidesViewModel(commutePostRepository, syncRepository, seatRequestRepository, bookingRepository, chatRepository)
+        MyRidesViewModel(commutePostRepository, syncRepository, seatRequestRepository, bookingRepository, chatRepository, safetyRepository)
     },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -472,7 +475,7 @@ fun MyRidesScreen(
                 }
             }
 
-            // 4. Confirmed Rides (bookings, if any)
+            // 4. Rides (confirmed bookings, and recent ones with a member who left)
             if (state.bookings.isNotEmpty()) {
                 Row(
                     modifier = Modifier
@@ -482,7 +485,7 @@ fun MyRidesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = "Confirmed rides", style = type.titleS, color = colors.text)
+                    Text(text = "Your rides", style = type.titleS, color = colors.text)
                 }
 
                 Column(
@@ -518,6 +521,15 @@ fun MyRidesScreen(
                                     )
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(onClick = { onIntent(MyRidesUiIntent.LostItemClicked(booking.id)) }) {
+                                Text(
+                                    text = "Left something behind?",
+                                    style = type.label,
+                                    color = colors.textMuted,
+                                )
+                            }
                         }
                     }
                 }
@@ -536,6 +548,51 @@ fun MyRidesScreen(
                     },
                     dismissButton = {
                         TextButton(onClick = { onIntent(MyRidesUiIntent.DeleteDismissed) }) {
+                            Text(text = "Cancel", color = colors.textMuted)
+                        }
+                    },
+                )
+            }
+
+            // Lost item form
+            val lostItem = state.lostItem
+            if (lostItem != null) {
+                AlertDialog(
+                    onDismissRequest = { onIntent(MyRidesUiIntent.LostItemDismissed) },
+                    title = { Text(text = "Left something behind?", style = type.titleS) },
+                    text = {
+                        Column {
+                            Text(
+                                text = "Tell us what it is and where you left it. Our support team contacts " +
+                                    "the other member for you; neither of you sees the other's phone number or email.",
+                                style = type.body,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = lostItem.text,
+                                onValueChange = { onIntent(MyRidesUiIntent.LostItemTextChanged(it)) },
+                                enabled = !lostItem.sending,
+                                modifier = Modifier.fillMaxWidth().height(110.dp),
+                                placeholder = {
+                                    Text("e.g. Black umbrella, back seat", style = type.body, color = colors.textMuted)
+                                },
+                                textStyle = type.body.copy(color = colors.text),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = lostItem.canSend,
+                            onClick = { onIntent(MyRidesUiIntent.LostItemSubmitted) },
+                        ) {
+                            Text(text = if (lostItem.sending) "Sending…" else "Send", color = colors.text)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            enabled = !lostItem.sending,
+                            onClick = { onIntent(MyRidesUiIntent.LostItemDismissed) },
+                        ) {
                             Text(text = "Cancel", color = colors.textMuted)
                         }
                     },

@@ -1,5 +1,6 @@
 package org.onmyway.project.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,6 +22,7 @@ data class SeatRequestEntity(
     val otherDisplayName: String,
     val otherAvatarUrl: String?,
     val otherVerified: Boolean,
+    @ColumnInfo(defaultValue = "0") val otherDeleted: Boolean = false,
     val postType: CommutePostType,
     val pickupTitle: String,
     val dropOffTitle: String,

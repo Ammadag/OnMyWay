@@ -58,6 +58,7 @@ private class FakeBookingRepo : BookingRepository {
 private class FakeSafetyRepo : SafetyRepository {
     override suspend fun reportUser(reportedUserId: String, postId: String?, messageId: String?, reason: ReportReason, details: String?): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun blockUser(blockedUserId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun reportLostItem(bookingId: String, details: String): AppResult<Unit> = AppResult.Success(Unit)
 }
 
 private class FakePushTokenProvider : PushTokenProvider {

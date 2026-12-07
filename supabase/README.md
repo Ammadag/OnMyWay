@@ -32,6 +32,7 @@ In the Supabase dashboard → **SQL Editor** → **New query**, paste each file 
 | 15 | `…_15_reviewer_self_review.sql` | `reviewers.can_review_own` (lets a reviewer decide their own items; owner testing only) |
 | 16 | `…_16_offer_requires_verification.sql` | active ride offers need CNIC + licence + verified car (`offer_requires_verification`, 403); offers pause when verification is lost |
 | 17 | `…_17_expiry_and_retention.sql` | licence `expires_on` (required to approve a licence), 14-day reminder, expiry, document retention helpers for `daily-maintenance` |
+| 18 | `…_18_account_deletion.sql` | account deletion (profile kept as "Deleted member", sealed contact for 30 days, clean-up trigger on `auth.users`), `report_lost_item`, `other_deleted` in `my_bookings` / `my_seat_requests` |
 
 **Option B — Supabase CLI**: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -78,10 +79,10 @@ Functions raise PostgREST errors: HTTP status from the code, stable snake_case *
 
 | HTTP | message examples | AppError |
 |---|---|---|
-| 401 | `not_authenticated` | `Auth` |
+| 401 | `not_authenticated`, `account_deleted` (session of a deleted account) | `Auth` |
 | 403 | `forbidden` | `AccessDenied` |
 | 404 | `post_not_available`, `request_not_found`, `booking_not_found`, `vehicle_not_found` | `NotFound` |
-| 409 | `version_conflict`, `post_deleted`, `already_requested`, `not_enough_seats`, `request_not_pending`, `post_not_active`, `total_seats_below_booked`, `booking_not_cancellable` | `Conflict` (`version_conflict` → mark the local row `CONFLICT`) |
+| 409 | `version_conflict`, `post_deleted`, `already_requested`, `not_enough_seats`, `request_not_pending`, `post_not_active`, `total_seats_below_booked`, `booking_not_cancellable`, `member_deleted`, `booking_too_old` | `Conflict` (`version_conflict` → mark the local row `CONFLICT`) |
 | 422 | `invalid_post`, `invalid_status`, `offer_details_required`, `invalid_seats`, `cannot_request_own_post`, … | `Validation` |
 
 ### Direct table access (supabase `from(...)`)
@@ -120,6 +121,12 @@ Functions raise PostgREST errors: HTTP status from the code, stable snake_case *
 | `send_chat_message` | `p_id uuid`, `p_room_id uuid`, `p_body text` | message `{id, room_id, sender_id, body, created_at}` | repeat-safe: same `p_id` = one message; use this instead of inserting into `chat_messages` (migration 11) |
 | `mark_chat_read` | `p_room_id uuid`, `p_read_at timestamptz?` | new `last_read_at` | only moves forward; repeat-safe (migration 11) |
 | `register_push_token` | `p_token text`, `p_platform 'android'\|'ios'` | — | moves the token if another account used it |
+| `report_lost_item` | `p_id uuid`, `p_booking_id uuid`, `p_details text` | report `uuid` | passenger or car owner of the booking; works up to 30 days after it ended, also when the other member deleted their account; repeat-safe; reviewers get a push (migration 18) |
+
+`my_bookings` and `my_seat_requests` also return `other_deleted` (migration 18): the other member deleted their account,
+`other_display_name` is "Deleted member", `room_id` is null. Bookings with a deleted member are listed for 30 days.
+
+**Account deletion** is not an RPC: the app calls the Edge Function `delete-account` (see below).
 
 `feed_post` columns: `post_id, owner_id, owner_display_name, owner_avatar_url, owner_verified, owner_rating, owner_completed_commutes, post_type, status, approx_pickup_title, approx_pickup_lat, approx_pickup_lng, approx_dropoff_title, approx_dropoff_lat, approx_dropoff_lng, departure_from, departure_to, commute_days, time_zone_id, note, available_seats, total_seats, fuel_share_suggestion_pkr, ac_available, smoking_allowed, return_departure, seats_needed, budget_min_pkr, budget_max_pkr, latest_arrival, can_walk_to_pickup, pickup_distance_m, server_updated_at` — these map 1:1 to the app's `FeedPostEntity`.
 
@@ -152,8 +159,43 @@ Change events (respecting security rules) are published for `chat_messages`, `ch
 - Secret: `CRON_SECRET`. Deploy with **Verify JWT off**.
 - Tests: `DAILY_MAINTENANCE_NO_SERVE=1 deno test --allow-env supabase/functions/daily-maintenance/`.
 
+### Account deletion (migration 18 + Edge Function `delete-account`)
+
+- The app calls `functions/delete-account` with the member's session (Profile → Delete account). It runs the clean-up
+  (`delete_account_begin`), deletes the member's files in `avatars` and `verification-docs`, deletes the login, and marks
+  the deletion finished. Deploy with **Verify JWT on**. No secrets of its own.
+- What is removed and what stays: `docs/decisions/account_deletion.md`.
+- `daily-maintenance` deletes files still left in deleted members' folders, finishes deletions that stopped half-way, and
+  30 days after a deletion removes the sealed contact and the reports by or about the member.
+- Tests: `DELETE_ACCOUNT_NO_SERVE=1 deno test --allow-env supabase/functions/delete-account/`.
+
+**Deleting an account on request** (email to factostic@gmail.com, from the web page): check the request comes from the
+account's sign-in email, then **Authentication → Users →** find the email **→ ⋯ → Delete user**. The trigger does the
+clean-up; the nightly job deletes the files. Reply to the member when done.
+
+**Lost items** (members tap "Left something behind?" on a ride; reviewers get a push). Open reports with both members'
+contact details, in the SQL editor:
+
+```sql
+select r.id as report_id, r.created_at, r.details,
+       reporter.email as reporter_email,
+       coalesce(c.email, other.email) as other_email,
+       coalesce(c.phone_e164, pp.phone_e164) as other_phone,
+       (c.user_id is not null) as other_deleted_account
+from public.reports r
+join auth.users reporter on reporter.id = r.reporter_id
+left join internal.deleted_account_contacts c on c.user_id = r.reported_user_id
+left join auth.users other on other.id = r.reported_user_id
+left join public.profile_private pp on pp.user_id = r.reported_user_id
+where r.reason = 'lost_item' and r.status = 'open'
+order by r.created_at;
+```
+
+Contact both sides yourself; never pass one member's email or phone to the other. When done:
+`update public.reports set status = 'actioned' where id = '<report_id>';`
+
 ## 4. Not done yet
-- Expiring old posts, Google Routes proxy (Edge Function), route groups, account deletion.
+- Expiring old posts, Google Routes proxy (Edge Function), route groups.
 - Phone verification codes (WhatsApp sender not set up yet).
 
 ## 5. Local test

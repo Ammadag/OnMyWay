@@ -150,6 +150,8 @@ fun AppError.toUserMessage(): String = when (this) {
         message.contains("post_not_active") || message.contains("post_deleted") -> "This ride is paused or no longer active."
         message.contains("request_not_pending") -> "This request has already been answered."
         message.contains("booking_not_cancellable") -> "This booking can't be cancelled any more."
+        message.contains("member_deleted") -> "This member has left OnMyWay."
+        message.contains("booking_too_old") -> "This ride ended more than 30 days ago."
         else -> "Conflict: $message"
     }
     AppError.NotFound -> "This ride is no longer available."

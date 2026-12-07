@@ -79,6 +79,7 @@ class ProfileViewModel(
         when (intent) {
             is ProfileUiIntent.AddStepClicked -> sendEffect(ProfileUiEffect.OpenVerificationCenter)
             ProfileUiIntent.ReviewQueueClicked -> sendEffect(ProfileUiEffect.OpenReviewQueue)
+            ProfileUiIntent.DeleteAccountClicked -> sendEffect(ProfileUiEffect.OpenDeleteAccount)
             ProfileUiIntent.PrivacyClicked -> {
                 // TODO(feature-profile): privacy policy
             }

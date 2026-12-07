@@ -50,7 +50,22 @@ data class BookingUi(
     val subtitle: String,
     val roomId: String?,
     val canCancel: Boolean,
+    /** The other member deleted their account: no chat, no cancel; lost items go through support. */
+    val otherDeleted: Boolean = false,
 )
+
+/** "Left something behind?" form for one booking. */
+data class LostItemUi(
+    val bookingId: String,
+    val text: String = "",
+    val sending: Boolean = false,
+) {
+    val canSend: Boolean get() = text.isNotBlank() && text.length <= LOST_ITEM_MAX && !sending
+
+    companion object {
+        const val LOST_ITEM_MAX = 1000
+    }
+}
 
 data class MyRidesUiState(
     val activeOffer: ActiveOfferUi? = null,
@@ -60,6 +75,7 @@ data class MyRidesUiState(
     val bookings: List<BookingUi> = emptyList(),
     val confirmDeleteId: String? = null,
     val confirmCancelBookingId: String? = null,
+    val lostItem: LostItemUi? = null,
     val busyIds: Set<String> = emptySet(),
     val message: String? = null,
 )

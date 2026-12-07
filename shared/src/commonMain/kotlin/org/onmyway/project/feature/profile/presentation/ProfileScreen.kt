@@ -56,6 +56,7 @@ fun ProfileRoute(
     onOpenVerificationCenter: () -> Unit,
     onSignOut: () -> Unit,
     onOpenReviewQueue: () -> Unit = {},
+    onOpenDeleteAccount: () -> Unit = {},
     authRepository: AuthRepository = koinInject(),
     profileRepository: ProfileRepository = koinInject(),
     verificationRepository: VerificationRepository = koinInject(),
@@ -75,6 +76,7 @@ fun ProfileRoute(
                 ProfileUiEffect.OpenVerificationCenter -> onOpenVerificationCenter()
                 ProfileUiEffect.SignOut -> onSignOut()
                 ProfileUiEffect.OpenReviewQueue -> onOpenReviewQueue()
+                ProfileUiEffect.OpenDeleteAccount -> onOpenDeleteAccount()
             }
         }
     }
@@ -286,5 +288,17 @@ fun ProfileScreen(
                 Text(text = "Sign out", style = type.labelStrong.copy(fontSize = 13.sp), color = colors.danger)
             }
         }
+
+        // 4. Delete account (Google Play / App Store requirement: easy to find, in the app)
+        Text(
+            text = "Delete account",
+            style = type.label,
+            color = colors.danger,
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp)
+                .clickable { onIntent(ProfileUiIntent.DeleteAccountClicked) }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+        )
     }
 }

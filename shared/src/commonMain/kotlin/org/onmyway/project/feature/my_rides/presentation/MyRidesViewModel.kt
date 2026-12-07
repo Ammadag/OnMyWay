@@ -27,6 +27,7 @@ import org.onmyway.project.domain.model.SyncStatus
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
 
@@ -36,6 +37,7 @@ class MyRidesViewModel(
     private val seatRequestRepository: SeatRequestRepository,
     private val bookingRepository: BookingRepository,
     private val chatRepository: ChatRepository,
+    private val safetyRepository: SafetyRepository,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<MyRidesUiState, MyRidesUiIntent, MyRidesUiEffect>(MyRidesUiState()) {
 
@@ -158,35 +160,42 @@ class MyRidesViewModel(
                 SeatRequestStatus.EXPIRED -> "Expired" to PillTone.Neutral
             }
             val firstName = req.otherMember.displayName.trim().split(" ").firstOrNull() ?: req.otherMember.displayName
-            val canCancel = req.status == SeatRequestStatus.PENDING || req.status == SeatRequestStatus.APPROVED
+            val canCancel = !req.otherMember.deleted &&
+                (req.status == SeatRequestStatus.PENDING || req.status == SeatRequestStatus.APPROVED)
+            val owner = if (req.otherMember.deleted) "Deleted member" else firstName
 
             OutgoingRequestUi(
                 id = req.id,
-                title = "$firstName's ride · ${req.seats} seat(s)",
+                title = "$owner's ride · ${req.seats} seat(s)",
                 subtitle = "${routeTitle(req.route.pickupTitle, req.route.dropOffTitle)} · ${formatWindow(req.route.schedule.departureFrom, req.route.schedule.departureTo)}",
                 statusText = statusStr,
                 statusTone = tone,
                 canCancel = canCancel,
-                roomId = req.roomId,
+                roomId = req.roomId.takeUnless { req.otherMember.deleted },
             )
         }
         setState { copy(outgoing = outgoingUis) }
     }
 
     private fun updateBookingsState(bookings: List<Booking>) {
-        val confirmedBookings = bookings.filter { it.status == BookingStatus.CONFIRMED }
-        val bookingUis = confirmedBookings.map { b ->
-            val name = b.otherMember.displayName
+        // Confirmed rides, plus rides whose other member deleted their account (kept 30 days on the
+        // server so a lost item can still be reported).
+        val shown = bookings.filter { it.status == BookingStatus.CONFIRMED || it.otherMember.deleted }
+        val bookingUis = shown.map { b ->
+            val deleted = b.otherMember.deleted
+            val name = if (deleted) "a deleted member" else b.otherMember.displayName
             val titleStr = if (b.isHost) "Driving $name" else "Riding with $name"
             val windowStr = formatWindow(b.route.schedule.departureFrom, b.route.schedule.departureTo)
-            val subtitleStr = "${routeTitle(b.route.pickupTitle, b.route.dropOffTitle)} · ${b.route.schedule.days.daysLabel()} · $windowStr"
+            val routeLine = "${routeTitle(b.route.pickupTitle, b.route.dropOffTitle)} · ${b.route.schedule.days.daysLabel()} · $windowStr"
+            val subtitleStr = if (deleted) "$routeLine · They left OnMyWay" else routeLine
 
             BookingUi(
                 id = b.id,
                 title = titleStr,
                 subtitle = subtitleStr,
-                roomId = b.roomId,
-                canCancel = true,
+                roomId = b.roomId.takeUnless { deleted },
+                canCancel = !deleted && b.status == BookingStatus.CONFIRMED,
+                otherDeleted = deleted,
             )
         }
         setState { copy(bookings = bookingUis) }
@@ -281,6 +290,27 @@ class MyRidesViewModel(
                 viewModelScope.launch { syncRepository.retryFailed(intent.id) }
             }
             MyRidesUiIntent.MessageShown -> setState { copy(message = null) }
+            is MyRidesUiIntent.LostItemClicked -> setState { copy(lostItem = LostItemUi(bookingId = intent.bookingId)) }
+            is MyRidesUiIntent.LostItemTextChanged -> setState {
+                copy(lostItem = lostItem?.copy(text = intent.text.take(LostItemUi.LOST_ITEM_MAX)))
+            }
+            MyRidesUiIntent.LostItemDismissed -> setState { if (lostItem?.sending == true) this else copy(lostItem = null) }
+            MyRidesUiIntent.LostItemSubmitted -> {
+                val form = currentState.lostItem
+                if (form != null && form.canSend) {
+                    setState { copy(lostItem = form.copy(sending = true)) }
+                    viewModelScope.launch {
+                        when (val res = safetyRepository.reportLostItem(form.bookingId, form.text)) {
+                            is AppResult.Success -> setState {
+                                copy(lostItem = null, message = "Sent. Our support team will contact you by email.")
+                            }
+                            is AppResult.Error -> setState {
+                                copy(lostItem = lostItem?.copy(sending = false), message = res.error.toUserMessage())
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

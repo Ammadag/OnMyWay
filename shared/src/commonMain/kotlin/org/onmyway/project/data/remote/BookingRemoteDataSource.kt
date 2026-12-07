@@ -20,6 +20,7 @@ data class BookingDto(
     @SerialName("other_display_name") val otherDisplayName: String,
     @SerialName("other_avatar_url") val otherAvatarUrl: String? = null,
     @SerialName("other_verified") val otherVerified: Boolean = false,
+    @SerialName("other_deleted") val otherDeleted: Boolean = false,
     @SerialName("pickup_title") val approxPickupTitle: String,
     @SerialName("dropoff_title") val approxDropOffTitle: String,
     @SerialName("departure_from") val departureFrom: String,

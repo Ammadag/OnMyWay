@@ -18,11 +18,15 @@ import org.onmyway.project.data.remote.SupabaseCommutePostRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseMatchingRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseProfileRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSeatRequestRemoteDataSource
+import org.onmyway.project.data.remote.AccountRemoteDataSource
 import org.onmyway.project.data.remote.SafetyRemoteDataSource
+import org.onmyway.project.data.remote.SupabaseAccountRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseSafetyRemoteDataSource
+import org.onmyway.project.data.repository.AccountRepositoryImpl
 import org.onmyway.project.data.repository.SafetyRepositoryImpl
 import org.onmyway.project.data.repository.PhoneRepositoryImpl
 import org.onmyway.project.domain.repository.PhoneRepository
+import org.onmyway.project.domain.repository.AccountRepository
 import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.data.remote.VerificationRemoteDataSource
 import org.onmyway.project.data.remote.SupabaseVerificationRemoteDataSource
@@ -108,7 +112,9 @@ val repositoryModule = module {
 
     // Safety Data
     single<SafetyRemoteDataSource> { SupabaseSafetyRemoteDataSource(get()) }
-    single<SafetyRepository> { SafetyRepositoryImpl(get(), get(), get()) }
+    single<SafetyRepository> { SafetyRepositoryImpl(get(), get(), get(), get()) }
+    single<AccountRemoteDataSource> { SupabaseAccountRemoteDataSource(get()) }
+    single<AccountRepository> { AccountRepositoryImpl(get(), get(), get(), get()) }
 
     // Verification Data
     single<VerificationRemoteDataSource> { SupabaseVerificationRemoteDataSource(get()) }

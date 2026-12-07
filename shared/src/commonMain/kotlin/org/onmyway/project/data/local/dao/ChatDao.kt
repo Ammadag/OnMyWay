@@ -32,6 +32,9 @@ interface ChatDao {
     @Query("DELETE FROM chat_rooms")
     suspend fun deleteAllRooms()
 
+    @Query("DELETE FROM chat_messages WHERE roomId NOT IN (SELECT id FROM chat_rooms)")
+    suspend fun deleteMessagesWithoutRoom()
+
     @Query("UPDATE chat_rooms SET lastMessageBody = :body, lastMessageSenderId = :senderId, lastMessageAt = :at WHERE id = :roomId")
     suspend fun updateRoomPreview(roomId: String, body: String, senderId: String, at: Instant)
 

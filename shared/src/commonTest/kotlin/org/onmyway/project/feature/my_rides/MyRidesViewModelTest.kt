@@ -20,6 +20,10 @@ import org.onmyway.project.core.common.AppResult
 import org.onmyway.project.core.common.GeoPoint
 import org.onmyway.project.core.presentation.daysLabel
 import org.onmyway.project.domain.model.Booking
+import org.onmyway.project.domain.model.BookingStatus
+import org.onmyway.project.domain.model.OwnerSummary
+import org.onmyway.project.domain.model.ReportReason
+import org.onmyway.project.domain.model.RouteSummary
 import org.onmyway.project.domain.model.ChatMessage
 import org.onmyway.project.domain.model.ChatRoom
 import org.onmyway.project.domain.model.CommutePost
@@ -35,8 +39,10 @@ import org.onmyway.project.domain.model.SyncStatus
 import org.onmyway.project.domain.repository.BookingRepository
 import org.onmyway.project.domain.repository.ChatRepository
 import org.onmyway.project.domain.repository.CommutePostRepository
+import org.onmyway.project.domain.repository.SafetyRepository
 import org.onmyway.project.domain.repository.SeatRequestRepository
 import org.onmyway.project.domain.repository.SyncRepository
+import org.onmyway.project.feature.my_rides.presentation.MyRidesUiIntent
 import org.onmyway.project.feature.my_rides.presentation.MyRidesViewModel
 import org.onmyway.project.feature.my_rides.presentation.PostSyncUi
 
@@ -67,8 +73,8 @@ private class FakeSeatRequestRepo : SeatRequestRepository {
     override suspend fun cancel(requestId: String): AppResult<Unit> = AppResult.Success(Unit)
 }
 
-private class FakeBookingRepo : BookingRepository {
-    override fun observeMyBookings(): Flow<List<Booking>> = flowOf(emptyList())
+private class FakeBookingRepo(val bookings: List<Booking> = emptyList()) : BookingRepository {
+    override fun observeMyBookings(): Flow<List<Booking>> = flowOf(bookings)
     override suspend fun refresh(): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun cancel(bookingId: String): AppResult<Unit> = AppResult.Success(Unit)
 }
@@ -86,6 +92,16 @@ private class FakeChatRepo : ChatRepository {
     override suspend fun markRead(roomId: String): AppResult<Unit> = AppResult.Success(Unit)
     override suspend fun openRoomForPost(postId: String): AppResult<String> = AppResult.Success("room-1")
     override suspend fun openRoomForRequest(requestId: String): AppResult<String> = AppResult.Success("room-1")
+}
+
+private class FakeSafetyRepo(val result: AppResult<Unit> = AppResult.Success(Unit)) : SafetyRepository {
+    val lostItems = mutableListOf<Pair<String, String>>()
+    override suspend fun reportUser(reportedUserId: String, postId: String?, messageId: String?, reason: ReportReason, details: String?): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun blockUser(blockedUserId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun reportLostItem(bookingId: String, details: String): AppResult<Unit> {
+        lostItems += bookingId to details
+        return result
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -135,7 +151,7 @@ class MyRidesViewModelTest {
         val seatReqRepo = FakeSeatRequestRepo()
         val bookingRepo = FakeBookingRepo()
         val chatRepo = FakeChatRepo()
-        val vm = MyRidesViewModel(postRepo, syncRepo, seatReqRepo, bookingRepo, chatRepo)
+        val vm = MyRidesViewModel(postRepo, syncRepo, seatReqRepo, bookingRepo, chatRepo, FakeSafetyRepo())
 
         testScheduler.advanceUntilIdle()
 
@@ -146,5 +162,83 @@ class MyRidesViewModelTest {
         assertEquals("Mon–Fri · 8:00–8:15 AM", uiPost.scheduleLine)
         assertEquals("2 of 3 seats open", uiPost.detailLine)
         assertEquals(PostSyncUi.Pending, uiPost.sync)
+    }
+
+    private fun booking(id: String, status: BookingStatus, deleted: Boolean, name: String) = Booking(
+        id = id,
+        seatRequestId = "r-$id",
+        postId = "p-$id",
+        seats = 1,
+        status = status,
+        isHost = false,
+        otherMember = OwnerSummary("u-$id", name, null, true, deleted = deleted),
+        route = RouteSummary(
+            type = CommutePostType.RIDE_OFFER,
+            pickupTitle = "Bahria Phase 7",
+            dropOffTitle = "Blue Area",
+            schedule = CommuteSchedule(LocalTime(8, 0), LocalTime(8, 15), setOf(DayOfWeek.MONDAY), "Asia/Karachi"),
+        ),
+        vehicleMakeModel = null,
+        vehicleColor = null,
+        roomId = if (deleted) null else "room-$id",
+        createdAt = now,
+        updatedAt = now,
+    )
+
+    private fun vmWith(bookings: List<Booking>, safety: FakeSafetyRepo = FakeSafetyRepo()) = MyRidesViewModel(
+        FakeCommutePostRepo(emptyList()), FakeSyncRepo(), FakeSeatRequestRepo(), FakeBookingRepo(bookings), FakeChatRepo(), safety,
+    )
+
+    @Test
+    fun rideWithDeletedMemberStaysListedWithoutChatOrCancel() = runTest(testDispatcher) {
+        val vm = vmWith(listOf(
+            booking("b1", BookingStatus.CONFIRMED, deleted = false, name = "Hamza R."),
+            booking("b2", BookingStatus.CANCELLED_BY_HOST, deleted = true, name = "Deleted member"),
+            booking("b3", BookingStatus.CANCELLED_BY_HOST, deleted = false, name = "Sana M."),
+        ))
+        testScheduler.advanceUntilIdle()
+
+        val rides = vm.uiState.value.bookings
+        assertEquals(listOf("b1", "b2"), rides.map { it.id })
+        val left = rides[1]
+        assertEquals("Riding with a deleted member", left.title)
+        assertEquals(true, left.otherDeleted)
+        assertEquals(null, left.roomId)
+        assertEquals(false, left.canCancel)
+        assertEquals(true, rides[0].canCancel)
+    }
+
+    @Test
+    fun lostItemIsSentTrimmedAndClosesTheForm() = runTest(testDispatcher) {
+        val safety = FakeSafetyRepo()
+        val vm = vmWith(listOf(booking("b2", BookingStatus.CANCELLED_BY_HOST, deleted = true, name = "Deleted member")), safety)
+        testScheduler.advanceUntilIdle()
+
+        vm.onIntent(MyRidesUiIntent.LostItemClicked("b2"))
+        assertEquals(false, vm.uiState.value.lostItem?.canSend)
+        vm.onIntent(MyRidesUiIntent.LostItemTextChanged("  Black umbrella, back seat "))
+        vm.onIntent(MyRidesUiIntent.LostItemSubmitted)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("b2" to "  Black umbrella, back seat "), safety.lostItems)
+        assertEquals(null, vm.uiState.value.lostItem)
+        assertEquals("Sent. Our support team will contact you by email.", vm.uiState.value.message)
+    }
+
+    @Test
+    fun lostItemFailureKeepsTheTextForRetry() = runTest(testDispatcher) {
+        val safety = FakeSafetyRepo(result = AppResult.Error(org.onmyway.project.core.common.AppError.Offline))
+        val vm = vmWith(emptyList(), safety)
+        testScheduler.advanceUntilIdle()
+
+        vm.onIntent(MyRidesUiIntent.LostItemClicked("b9"))
+        vm.onIntent(MyRidesUiIntent.LostItemTextChanged("Phone charger"))
+        vm.onIntent(MyRidesUiIntent.LostItemSubmitted)
+        testScheduler.advanceUntilIdle()
+
+        val form = vm.uiState.value.lostItem
+        assertEquals("Phone charger", form?.text)
+        assertEquals(false, form?.sending)
+        assertEquals("You're offline. Try again when you're connected.", vm.uiState.value.message)
     }
 }

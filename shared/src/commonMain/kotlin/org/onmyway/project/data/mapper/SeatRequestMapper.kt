@@ -35,6 +35,7 @@ fun SeatRequestDto.toEntity(): SeatRequestEntity {
         otherDisplayName = otherDisplayName,
         otherAvatarUrl = otherAvatarUrl,
         otherVerified = otherVerified,
+        otherDeleted = otherDeleted,
         postType = typeEnum,
         pickupTitle = approxPickupTitle,
         dropOffTitle = approxDropOffTitle,
@@ -60,6 +61,7 @@ fun SeatRequestEntity.toDomain(): SeatRequest = SeatRequest(
         displayName = otherDisplayName,
         avatarUrl = otherAvatarUrl,
         verified = otherVerified,
+        deleted = otherDeleted,
     ),
     route = RouteSummary(
         type = postType,

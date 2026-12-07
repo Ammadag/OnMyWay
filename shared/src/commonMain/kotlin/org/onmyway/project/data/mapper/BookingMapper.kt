@@ -30,6 +30,7 @@ fun BookingDto.toEntity(): BookingEntity {
         otherDisplayName = otherDisplayName,
         otherAvatarUrl = otherAvatarUrl,
         otherVerified = otherVerified,
+        otherDeleted = otherDeleted,
         pickupTitle = approxPickupTitle,
         dropOffTitle = approxDropOffTitle,
         departureFrom = LocalTime.parse(departureFrom.take(5)),
@@ -56,6 +57,7 @@ fun BookingEntity.toDomain(): Booking = Booking(
         displayName = otherDisplayName,
         avatarUrl = otherAvatarUrl,
         verified = otherVerified,
+        deleted = otherDeleted,
     ),
     route = RouteSummary(
         type = CommutePostType.RIDE_OFFER,

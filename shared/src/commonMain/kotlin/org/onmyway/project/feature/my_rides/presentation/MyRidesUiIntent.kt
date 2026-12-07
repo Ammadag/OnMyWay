@@ -17,4 +17,8 @@ sealed interface MyRidesUiIntent {
     data object CancelBookingConfirmed : MyRidesUiIntent
     data object CancelBookingDismissed : MyRidesUiIntent
     data object MessageShown : MyRidesUiIntent
+    data class LostItemClicked(val bookingId: String) : MyRidesUiIntent
+    data class LostItemTextChanged(val text: String) : MyRidesUiIntent
+    data object LostItemSubmitted : MyRidesUiIntent
+    data object LostItemDismissed : MyRidesUiIntent
 }

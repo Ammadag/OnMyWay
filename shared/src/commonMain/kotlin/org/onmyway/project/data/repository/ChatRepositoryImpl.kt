@@ -76,6 +76,8 @@ class ChatRepositoryImpl(
         } else {
             chatDao.deleteAllRooms()
         }
+        // Rooms deleted on the server (e.g. the other member deleted their account) take their messages along.
+        chatDao.deleteMessagesWithoutRoom()
         AppResult.Success(Unit)
     } catch (e: Throwable) {
         if (e is CancellationException) throw e

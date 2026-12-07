@@ -13,4 +13,10 @@ interface SafetyRepository {
     ): AppResult<Unit>
 
     suspend fun blockUser(blockedUserId: String): AppResult<Unit>
+
+    /**
+     * Reports an item left behind on a booking (also when the other member deleted their account).
+     * Our support team follows up; the other member's contact details are never shown. Online only.
+     */
+    suspend fun reportLostItem(bookingId: String, details: String): AppResult<Unit>
 }

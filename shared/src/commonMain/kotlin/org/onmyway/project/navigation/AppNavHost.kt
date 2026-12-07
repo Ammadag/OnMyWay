@@ -42,6 +42,7 @@ import org.onmyway.project.feature.my_rides.presentation.MyRidesRoute
 import org.onmyway.project.feature.post_detail.presentation.PostDetailRoute
 import org.onmyway.project.feature.profile.presentation.ProfileRoute
 import org.onmyway.project.feature.review.presentation.ReviewQueueRoute
+import org.onmyway.project.feature.account.presentation.DeleteAccountRoute
 import org.onmyway.project.feature.splash.presentation.SplashRoute
 import org.onmyway.project.feature.verification.presentation.VerificationCenterRoute
 import org.onmyway.project.feature.verification.presentation.phone.PhoneVerifyRoute
@@ -212,6 +213,7 @@ fun AppNavHost(
                 ProfileRoute(
                     onOpenVerificationCenter = { navController.navigate(Route.VerificationCenter) },
                     onOpenReviewQueue = { navController.navigate(Route.ReviewQueue) },
+                    onOpenDeleteAccount = { navController.navigate(Route.DeleteAccount) },
                     onSignOut = {
                         // Navigation handled by session observer in AppNavHost
                     },
@@ -225,6 +227,10 @@ fun AppNavHost(
             }
             composable<Route.ReviewQueue> {
                 ReviewQueueRoute(onBack = { navController.popBackStack() })
+            }
+            composable<Route.DeleteAccount> {
+                // After deletion the session ends and the session observer opens the welcome screen.
+                DeleteAccountRoute(onBack = { navController.popBackStack() })
             }
             composable<Route.PhoneVerify> {
                 PhoneVerifyRoute(
